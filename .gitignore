@@ -1,5 +1,10 @@
-# Ignore the output directory that is used to 
+# Ignore the output directory that is used to
 # render html using Jinja2 and templates
 renders/
 johntalton/
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
 

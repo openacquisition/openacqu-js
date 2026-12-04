@@ -25,20 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install the template engine
-        run: python -m pip install "jinja2>=3.1,<4"
+      - name: Install the site tools
+        run: python -m pip install .
       - name: Test the probe protocol and sample log
         run: npm test
-      - name: Build the site
-        run: python scripts/build_site.py
-      - name: Check the rendered pages
-        run: |
-          grep -q 'href="lab.html"' renders/index.html
-          grep -q 'aria-current="page"' renders/index.html
-          grep -q 'js/lab.js' renders/lab.html
-          grep -q 'id="connect"' renders/lab.html
-          test -f renders/vendor/uPlot.esm.js
-          test -f renders/css/site.css
+      - name: Render the site and check localhost
+        run: python -m unittest tests.test_site
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:

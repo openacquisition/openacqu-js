@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "python3 scripts/build_site.py"
+    "build": "python3 -m openacqu_site build"
   }
 }
