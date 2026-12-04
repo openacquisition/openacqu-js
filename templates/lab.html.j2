@@ -1,0 +1,56 @@
+{% extends "base.html.j2" %}
+
+{% block head %}
+  <link rel="stylesheet" href="vendor/uPlot.min.css">
+{% endblock %}
+
+{% block content %}
+  <h1>Lab</h1>
+  <section class="instrument" aria-label="Probe lab">
+    <div class="transport">
+      <div class="transport-actions">
+        <button type="button" class="button" id="connect">Connect probe</button>
+        <button type="button" class="button secondary" id="reconnect">Reconnect</button>
+        <button type="button" class="button secondary" id="simulate">Add simulated TMP1</button>
+      </div>
+      <p id="transport-note" class="note" role="status"></p>
+      <div class="record-actions">
+        <button type="button" id="start">Start</button>
+        <button type="button" id="stop">Stop</button>
+        <button type="button" id="clear">Clear</button>
+        <p id="record-status" class="status" role="status">Idle</p>
+      </div>
+      <div class="view-switch" role="tablist" aria-label="Presentations">
+        <button type="button" role="tab" id="tab-readout" data-view="readout" aria-controls="readout-view" aria-selected="true">Readout</button>
+        <button type="button" role="tab" id="tab-table" data-view="table" aria-controls="table-view" aria-selected="false">Table</button>
+        <button type="button" role="tab" id="tab-graph" data-view="graph" aria-controls="graph-view" aria-selected="false">Graph</button>
+      </div>
+    </div>
+
+    <div id="readout-view" role="tabpanel" aria-labelledby="tab-readout">
+      <p id="readout-empty" class="empty">Connect a TMP1, or add a simulated probe.</p>
+      <div class="carousel-nav">
+        <button type="button" id="meter-prev">Previous</button>
+        <span id="carousel-index"></span>
+        <button type="button" id="meter-next">Next</button>
+      </div>
+      <div id="meters" class="meters"></div>
+    </div>
+
+    <div id="table-view" role="tabpanel" aria-labelledby="tab-table" hidden>
+      <p id="table-empty" class="empty">Start a recording to collect samples.</p>
+      <div id="table-scroll" class="table-scroll">
+        <table class="sample-table">
+          <thead id="sample-head"></thead>
+          <tbody id="sample-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="graph-view" role="tabpanel" aria-labelledby="tab-graph" hidden>
+      <p id="graph-empty" class="empty">Start a recording to plot temperature against time.</p>
+      <div id="chart" class="chart"></div>
+    </div>
+  </section>
+  <script type="module" src="js/lab.js"></script>
+{% endblock %}

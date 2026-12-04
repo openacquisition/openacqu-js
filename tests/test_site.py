@@ -1,0 +1,47 @@
+"""The local render and localhost server."""
+
+from __future__ import annotations
+
+import threading
+import unittest
+import urllib.request
+
+from openacqu_site.build import build, project_root
+from openacqu_site.serve import make_server
+
+ROOT = project_root()
+
+
+class SiteTests(unittest.TestCase):
+    def test_build_writes_the_pages_and_assets(self) -> None:
+        output = build(ROOT)
+        index = (output / "index.html").read_text(encoding="utf-8")
+        lab = (output / "lab.html").read_text(encoding="utf-8")
+        self.assertIn('href="lab.html"', index)
+        self.assertIn('aria-current="page"', index)
+        self.assertIn('id="connect"', lab)
+        self.assertIn("js/lab.js", lab)
+        self.assertTrue((output / "js" / "lab.js").is_file())
+        self.assertTrue((output / "css" / "site.css").is_file())
+        self.assertTrue((output / "vendor" / "uPlot.esm.js").is_file())
+
+    def test_localhost_serves_the_rendered_lab(self) -> None:
+        output = build(ROOT)
+        httpd = make_server(output, "127.0.0.1", 0)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/lab.html") as response:
+                body = response.read().decode("utf-8")
+                self.assertEqual(response.status, 200)
+            self.assertIn('id="connect"', body)
+            self.assertIn("js/lab.js", body)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=2)
+
+
+if __name__ == "__main__":
+    unittest.main()

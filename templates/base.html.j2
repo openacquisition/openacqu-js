@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Open Acquisition</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/site.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">Open Acquisition</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="index.html" {% if page == "home" %}aria-current="page"{% endif %}>Home</a>
+      <a href="lab.html" {% if page == "lab" %}aria-current="page"{% endif %}>Lab</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
