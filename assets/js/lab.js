@@ -120,6 +120,8 @@ for (const input of document.querySelectorAll("#enable-table, #enable-graph")) {
   input.addEventListener("change", applyViewSettings);
 }
 
+document.querySelector("#show-meter-details").addEventListener("change", applyMeterDetails);
+
 document.querySelector("#meter-prev").addEventListener("click", () => scrollMeters(-1));
 document.querySelector("#meter-next").addEventListener("click", () => scrollMeters(1));
 meters.addEventListener("scroll", () => updateCarouselIndex(), { passive: true });
@@ -139,6 +141,7 @@ if (hidAvailable) {
 
 showView("meter");
 applyViewSettings();
+applyMeterDetails();
 updateControls();
 updateEmpty();
 updateGraphEmpty();
@@ -263,8 +266,12 @@ function buildMeter(probe) {
     row.append(term, detail);
     facts.append(row);
   }
+  const details = document.createElement("div");
+  details.className = "meter-details";
+  const rule = document.createElement("hr");
+  details.append(rule, facts);
 
-  article.append(top, digits, mode, banner, facts);
+  article.append(top, digits, mode, banner, details);
   return article;
 }
 
@@ -453,6 +460,10 @@ function applyViewSettings() {
     document.querySelector(`#tab-${name}`).hidden = !viewEnabled(name);
   }
   if (!viewEnabled(view)) showView("meter");
+}
+
+function applyMeterDetails() {
+  meters.classList.toggle("hide-details", !document.querySelector("#show-meter-details").checked);
 }
 
 function showView(next) {
