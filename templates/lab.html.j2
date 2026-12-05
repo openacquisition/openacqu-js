@@ -18,7 +18,7 @@
         <button type="button" id="start">Start</button>
         <button type="button" id="stop">Stop</button>
         <button type="button" id="clear">Clear</button>
-        <label class="sample-rate" for="sample-period" title="How often a reading is added to the table and graph. The live readout stays at 2 per second.">
+        <label class="sample-rate" for="sample-period" title="How often a reading is added to the table and graph. The live meter stays at 2 per second.">
           Record every
           <input id="sample-period" type="number" min="0.5" max="86400" step="0.5" value="0.5" inputmode="decimal">
           s
@@ -26,14 +26,15 @@
         <p id="record-status" class="status" role="status">Idle</p>
       </div>
       <div class="view-switch" role="tablist" aria-label="Presentations">
-        <button type="button" role="tab" id="tab-readout" data-view="readout" aria-controls="readout-view" aria-selected="true">Readout</button>
+        <button type="button" role="tab" id="tab-meter" data-view="meter" aria-controls="meter-view" aria-selected="true">Meter</button>
         <button type="button" role="tab" id="tab-table" data-view="table" aria-controls="table-view" aria-selected="false">Table</button>
         <button type="button" role="tab" id="tab-graph" data-view="graph" aria-controls="graph-view" aria-selected="false">Graph</button>
+        <button type="button" role="tab" id="tab-configure" data-view="configure" aria-controls="configure-view" aria-selected="false">Configure Lab</button>
       </div>
     </div>
 
-    <div id="readout-view" role="tabpanel" aria-labelledby="tab-readout">
-      <p id="readout-empty" class="empty">Connect a TMP1, or add a simulated probe.</p>
+    <div id="meter-view" role="tabpanel" aria-labelledby="tab-meter">
+      <p id="meter-empty" class="empty">Connect a TMP1, or add a simulated probe.</p>
       <div class="carousel-nav">
         <button type="button" id="meter-prev">Previous</button>
         <span id="carousel-index"></span>
@@ -59,6 +60,21 @@
     <div id="graph-view" role="tabpanel" aria-labelledby="tab-graph" hidden>
       <p id="graph-empty" class="empty">Start a recording to plot temperature against time.</p>
       <div id="chart" class="chart"></div>
+    </div>
+
+    <div id="configure-view" role="tabpanel" aria-labelledby="tab-configure" hidden>
+      <fieldset class="lab-settings">
+        <legend>Views</legend>
+        <p class="note">Uncheck a view to remove it from the lab. Meter stays available.</p>
+        <label class="setting" for="enable-table">
+          <input type="checkbox" id="enable-table" checked>
+          Table
+        </label>
+        <label class="setting" for="enable-graph">
+          <input type="checkbox" id="enable-graph" checked>
+          Graph
+        </label>
+      </fieldset>
     </div>
   </section>
   <script type="module" src="js/lab.js"></script>

@@ -192,6 +192,36 @@ main {
   border-color: var(--ink);
 }
 
+.lab-settings {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.lab-settings legend {
+  padding: 0;
+  font-weight: 650;
+}
+
+.setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.setting input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .note, .status, .empty {
   margin: 0;
   color: var(--muted);

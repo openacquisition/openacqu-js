@@ -26,7 +26,8 @@ let recordTimer = null;
 let recordDue = false;
 let inFlight = false;
 let tick = 0;
-let view = "readout";
+const VIEWS = ["meter", "table", "graph", "configure"];
+let view = "meter";
 let capped = false;
 let colorCount = 0;
 
@@ -115,6 +116,10 @@ for (const tab of document.querySelectorAll("[data-view]")) {
   tab.addEventListener("click", () => showView(tab.dataset.view));
 }
 
+for (const input of document.querySelectorAll("#enable-table, #enable-graph")) {
+  input.addEventListener("change", applyViewSettings);
+}
+
 document.querySelector("#meter-prev").addEventListener("click", () => scrollMeters(-1));
 document.querySelector("#meter-next").addEventListener("click", () => scrollMeters(1));
 meters.addEventListener("scroll", () => updateCarouselIndex(), { passive: true });
@@ -132,7 +137,8 @@ if (hidAvailable) {
   });
 }
 
-showView("readout");
+showView("meter");
+applyViewSettings();
 updateControls();
 updateEmpty();
 updateGraphEmpty();
@@ -436,9 +442,23 @@ function stickToBottom() {
   scroller.scrollTop = scroller.scrollHeight;
 }
 
+function viewEnabled(name) {
+  if (name === "table") return document.querySelector("#enable-table").checked;
+  if (name === "graph") return document.querySelector("#enable-graph").checked;
+  return true;
+}
+
+function applyViewSettings() {
+  for (const name of ["table", "graph"]) {
+    document.querySelector(`#tab-${name}`).hidden = !viewEnabled(name);
+  }
+  if (!viewEnabled(view)) showView("meter");
+}
+
 function showView(next) {
+  if (!viewEnabled(next)) next = "meter";
   view = next;
-  for (const name of ["readout", "table", "graph"]) {
+  for (const name of VIEWS) {
     document.querySelector(`#${name}-view`).hidden = name !== next;
     document.querySelector(`#tab-${name}`).setAttribute("aria-selected", name === next ? "true" : "false");
   }
@@ -446,7 +466,7 @@ function showView(next) {
     updateGraphEmpty();
     chart.sync(log);
   }
-  if (next === "readout") updateCarouselIndex();
+  if (next === "meter") updateCarouselIndex();
 }
 
 function seriesLabel(column) {
@@ -474,7 +494,7 @@ function updateGraphEmpty() {
 }
 
 function updateEmpty() {
-  document.querySelector("#readout-empty").hidden = probes.size > 0;
+  document.querySelector("#meter-empty").hidden = probes.size > 0;
 }
 
 function updateCarouselIndex() {
