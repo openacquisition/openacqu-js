@@ -14,7 +14,10 @@ import {
   decodeSensorConfig,
   decodeTemperature,
   formatEui,
+  packCalibration,
   unpackCalibration,
+  updateBoil,
+  updateIce,
 } from "./protocol.js";
 
 const SETTLE_MS = 50;
@@ -132,6 +135,22 @@ class Temp1Probe {
     return this.run(() => this.writeLed(color.pwm));
   }
 
+  prepareIce() {
+    return this.run(() => this.preparePoint("ice"));
+  }
+
+  prepareBoil(pressureKpa) {
+    return this.run(() => this.preparePoint("boil", pressureKpa));
+  }
+
+  commitCalibration(record) {
+    return this.run(async () => {
+      await this.writeEeprom(0x00, packCalibration(record));
+      this.calibration = record;
+      this.calibrationError = null;
+    });
+  }
+
   close() {
     return this.run(() => this.shutdown());
   }
@@ -171,6 +190,34 @@ class Temp1Probe {
       resolutionBits: this.settings.resolutionBits,
       product: this.product,
     };
+  }
+
+  async preparePoint(kind, pressureKpa) {
+    const reading = await this.readTemperature();
+    if (reading.openCircuit) {
+      throw new Error("The thermocouple is open. The point was not stored.");
+    }
+    if (this.calibrationError) {
+      throw new Error("The calibration record is damaged. The point was not stored.");
+    }
+    const at = Math.floor(Date.now() / 1000);
+    if (kind === "ice") {
+      return updateIce(this.calibration, { readingC: reading.hotRawC, at });
+    }
+    return updateBoil(this.calibration, { readingC: reading.hotRawC, pressureKpa, at });
+  }
+
+  async writeEeprom(offset, bytes) {
+    const pageSize = 8;
+    let pos = 0;
+    while (pos < bytes.length) {
+      const address = offset + pos;
+      const room = pageSize - (address % pageSize);
+      const chunk = bytes.subarray(pos, pos + room);
+      await this.engine.write(EEPROM_ADDRESS, [address, ...chunk]);
+      await sleep(5);
+      pos += chunk.length;
+    }
   }
 
   async writeLed(pwm) {
@@ -222,22 +269,40 @@ export function createSimulatedTemp1() {
     id: `sim-${serial}`,
     label: probeLabel(eui, "SIM"),
     euiText: formatEui(eui),
+    calibration: null,
     calibrationError: null,
     color: null,
     async refreshSettings() {},
     async setLed(color) {
       this.color = color;
     },
+    async prepareIce() {
+      return prepareSimulatedPoint(this, "ice");
+    },
+    async prepareBoil(pressureKpa) {
+      return prepareSimulatedPoint(this, "boil", pressureKpa);
+    },
+    async commitCalibration(record) {
+      this.calibration = record;
+      this.calibrationError = null;
+    },
     async readFast() {
       const seconds = (performance.now() - started) / 1000;
-      const hotC = 24.6 + Math.sin(seconds / 6 + phase) * 1.7 + Math.sin(seconds / 1.6) * 0.12;
+      const hotRawC = 24.6 + Math.sin(seconds / 6 + phase) * 1.7 + Math.sin(seconds / 1.6) * 0.12;
       const coldC = 22.3 + Math.sin(seconds / 25 + phase) * 0.25;
+      let hotC = hotRawC;
+      let mode = "raw";
+      if (this.calibrationError) mode = "damaged";
+      else if (this.calibration?.coefficientsValid) {
+        hotC = applyHotJunctionC(this.calibration, hotRawC);
+        mode = "calibrated";
+      }
       return {
         hotC,
-        hotRawC: hotC,
+        hotRawC,
         coldC,
         openCircuit: false,
-        mode: "raw",
+        mode,
         type: "K",
         filter: 0,
         resolutionBits: 18,
@@ -246,6 +311,15 @@ export function createSimulatedTemp1() {
     },
     async close() {},
   };
+}
+
+async function prepareSimulatedPoint(probe, kind, pressureKpa) {
+  const reading = await probe.readFast();
+  if (reading.openCircuit) throw new Error("The thermocouple is open. The point was not stored.");
+  if (probe.calibrationError) throw new Error("The calibration record is damaged. The point was not stored.");
+  const at = Math.floor(Date.now() / 1000);
+  if (kind === "ice") return updateIce(probe.calibration, { readingC: reading.hotRawC, at });
+  return updateBoil(probe.calibration, { readingC: reading.hotRawC, pressureKpa, at });
 }
 
 export function ledWrites(pwm, initialized) {

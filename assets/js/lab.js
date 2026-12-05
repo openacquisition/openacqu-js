@@ -121,6 +121,7 @@ for (const input of document.querySelectorAll("#enable-table, #enable-graph")) {
 }
 
 document.querySelector("#show-meter-details").addEventListener("change", applyMeterDetails);
+document.querySelector("#show-calibration").addEventListener("change", applyCalibration);
 
 document.querySelector("#meter-prev").addEventListener("click", () => scrollMeters(-1));
 document.querySelector("#meter-next").addEventListener("click", () => scrollMeters(1));
@@ -142,6 +143,7 @@ if (hidAvailable) {
 showView("meter");
 applyViewSettings();
 applyMeterDetails();
+applyCalibration();
 updateControls();
 updateEmpty();
 updateGraphEmpty();
@@ -271,8 +273,155 @@ function buildMeter(probe) {
   const rule = document.createElement("hr");
   details.append(rule, facts);
 
-  article.append(top, digits, mode, banner, details);
+  const calibration = buildCalibration(probe);
+  article.append(top, digits, mode, banner, details, calibration);
+  renderCalibration(article, probe);
   return article;
+}
+
+function buildCalibration(probe) {
+  const section = document.createElement("section");
+  section.className = "meter-cal";
+  section.setAttribute("aria-label", "Calibration");
+  const rule = document.createElement("hr");
+  const title = document.createElement("p");
+  title.className = "cal-title";
+  title.textContent = "Calibration";
+  const facts = document.createElement("dl");
+  facts.className = "facts cal-facts";
+  for (const [key, label] of [
+    ["status", "Status"],
+    ["ice", "Ice"],
+    ["boil", "Boil"],
+    ["offset", "Offset"],
+    ["slope", "Slope"],
+  ]) {
+    const row = document.createElement("div");
+    row.dataset.calRow = key;
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const detail = document.createElement("dd");
+    detail.dataset.cal = key;
+    detail.textContent = "—";
+    row.append(term, detail);
+    facts.append(row);
+  }
+  const actions = document.createElement("div");
+  actions.className = "cal-actions";
+  const ice = document.createElement("button");
+  ice.type = "button";
+  ice.className = "text-button cal-button";
+  ice.textContent = "Ice";
+  ice.addEventListener("click", () => {
+    void storeCalibration(probe, section, "ice");
+  });
+  const pressure = document.createElement("label");
+  pressure.className = "cal-pressure";
+  const pressureName = document.createElement("span");
+  pressureName.textContent = "Pressure";
+  const pressureInput = document.createElement("input");
+  pressureInput.type = "number";
+  pressureInput.min = "30";
+  pressureInput.max = "110";
+  pressureInput.step = "0.001";
+  pressureInput.inputMode = "decimal";
+  pressureInput.value = "101.325";
+  pressureInput.setAttribute("aria-label", "Absolute pressure for boil calibration in kilopascals");
+  const pressureUnit = document.createElement("span");
+  pressureUnit.textContent = "kPa";
+  pressure.append(pressureName, pressureInput, pressureUnit);
+  const boil = document.createElement("button");
+  boil.type = "button";
+  boil.className = "text-button cal-button";
+  boil.textContent = "Boil";
+  boil.addEventListener("click", () => {
+    void storeCalibration(probe, section, "boil");
+  });
+  actions.append(ice, pressure, boil);
+  const note = document.createElement("p");
+  note.className = "cal-note";
+  note.setAttribute("role", "status");
+  section.append(rule, title, facts, actions, note);
+  return section;
+}
+
+function renderCalibration(article, probe) {
+  const record = probe.calibration;
+  const damaged = Boolean(probe.calibrationError);
+  setCal(article, "status", calibrationStatus(record, damaged));
+  setCal(article, "ice", record?.icePresent ? formatPoint(record.iceReadingMdeg, record.iceTrueMdeg, record.iceAt) : "—");
+  setCal(
+    article,
+    "boil",
+    record?.boilPresent
+      ? `${formatPoint(record.boilReadingMdeg, record.boilTrueMdeg, record.boilAt)} · ${(record.pressurePa / 1000).toFixed(3)} kPa`
+      : "—",
+  );
+  const complete = Boolean(record?.coefficientsValid);
+  setCal(article, "offset", complete ? `${formatMdeg(record.offsetMdeg)} °C` : "—");
+  setCal(article, "slope", complete ? (record.slopePpm / 1_000_000).toFixed(6) : "—");
+  article.querySelector("[data-cal-row='offset']").hidden = !complete;
+  article.querySelector("[data-cal-row='slope']").hidden = !complete;
+}
+
+function calibrationStatus(record, damaged) {
+  if (damaged) return "Damaged";
+  if (!record) return "Uncalibrated";
+  if (record.coefficientsValid) return "Calibrated";
+  return "Incomplete";
+}
+
+function formatPoint(readingMdeg, trueMdeg, at) {
+  const when = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(at * 1000));
+  return `${formatMdeg(readingMdeg)} °C → ${formatMdeg(trueMdeg)} °C · ${when}`;
+}
+
+function formatMdeg(mdeg) {
+  return (mdeg / 1000).toFixed(3);
+}
+
+function setCal(article, key, text) {
+  article.querySelector(`[data-cal="${key}"]`).textContent = text;
+}
+
+async function storeCalibration(probe, section, kind) {
+  const buttons = section.querySelectorAll(".cal-button");
+  const note = section.querySelector(".cal-note");
+  const article = section.closest(".meter");
+  for (const button of buttons) button.disabled = true;
+  note.textContent = "";
+  note.classList.remove("is-error");
+  try {
+    const candidate = kind === "ice" ? await probe.prepareIce() : await probe.prepareBoil(readPressure(section));
+    const present = kind === "ice" ? probe.calibration?.icePresent : probe.calibration?.boilPresent;
+    if (present && !window.confirm(replaceCalibrationMessage(kind, probe.calibration, candidate))) return;
+    await probe.commitCalibration(candidate);
+    renderCalibration(article, probe);
+    note.textContent = kind === "ice" ? "Ice point stored." : "Boil point stored.";
+  } catch (error) {
+    note.textContent = error?.message || "The point was not stored.";
+    note.classList.add("is-error");
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+}
+
+function readPressure(section) {
+  const value = Number(section.querySelector(".cal-pressure input").value);
+  if (!Number.isFinite(value)) throw new Error("Enter the absolute pressure in kPa.");
+  return value;
+}
+
+function replaceCalibrationMessage(kind, existing, candidate) {
+  const stored = kind === "ice" ? existing.iceReadingMdeg : existing.boilReadingMdeg;
+  const next = kind === "ice" ? candidate.iceReadingMdeg : candidate.boilReadingMdeg;
+  const name = kind === "ice" ? "ice" : "boiling";
+  return `Replace the stored ${name} point of ${formatMdeg(stored)} °C with ${formatMdeg(next)} °C?`;
 }
 
 function ensureMeterTimer() {
@@ -464,6 +613,10 @@ function applyViewSettings() {
 
 function applyMeterDetails() {
   meters.classList.toggle("hide-details", !document.querySelector("#show-meter-details").checked);
+}
+
+function applyCalibration() {
+  meters.classList.toggle("hide-calibration", !document.querySelector("#show-calibration").checked);
 }
 
 function showView(next) {

@@ -25,6 +25,8 @@ class SiteTests(unittest.TestCase):
         self.assertIn('id="enable-table"', lab)
         self.assertIn('id="enable-graph"', lab)
         self.assertIn('id="show-meter-details"', lab)
+        self.assertIn('id="show-calibration"', lab)
+        self.assertNotIn('id="show-calibration" checked', lab)
         self.assertNotIn(">Readout<", lab)
         self.assertIn("js/lab.js", lab)
         self.assertTrue((output / "js" / "lab.js").is_file())

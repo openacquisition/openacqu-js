@@ -326,14 +326,62 @@ main {
   gap: 0.85rem;
 }
 
-.meters.hide-details .meter-details { display: none; }
+.meters.hide-details .meter-details,
+.meters.hide-calibration .meter-cal { display: none; }
 
-.meter-details hr {
+.meter-details hr,
+.meter-cal hr {
   width: 100%;
   margin: 0;
   border: 0;
   border-top: 1px solid #3a414c;
 }
+
+.meter-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cal-title {
+  margin: 0;
+  font-weight: 650;
+}
+
+.cal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.cal-pressure {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--meter-dim);
+}
+
+.cal-pressure input {
+  width: 6.5rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #343a44;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--meter-ink);
+  font: inherit;
+  text-align: right;
+}
+
+.cal-note {
+  margin: 0;
+  color: var(--meter-dim);
+}
+
+.cal-note:empty { display: none; }
+
+.cal-note.is-error { color: var(--danger); }
 
 .facts {
   display: grid;
@@ -349,6 +397,15 @@ main {
 .facts dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.facts.cal-facts { grid-template-columns: 1fr; }
+
+.facts.cal-facts div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
 }
 
 .meter .text-button {

@@ -4,12 +4,16 @@ import test from "node:test";
 import {
   CalibrationCorrupt,
   applyHotJunctionC,
+  boilingPointC,
   crc16CcittFalse,
   decodeResolution,
   decodeSensorConfig,
   decodeTemperature,
+  packCalibration,
   speedDivider,
   unpackCalibration,
+  updateBoil,
+  updateIce,
 } from "../assets/js/protocol.js";
 
 const COMPLETE = Uint8Array.from(
@@ -31,6 +35,33 @@ test("a complete calibration record corrects the two stored points", () => {
   assert.ok(Math.abs(applyHotJunctionC(record, 1.875) - 0) < 0.001);
   assert.ok(Math.abs(applyHotJunctionC(record, 100) - 100) < 0.001);
   assert.equal(applyHotJunctionC(null, 1.875), 1.875);
+});
+
+test("a calibration record packs back to the same bytes", () => {
+  const record = unpackCalibration(COMPLETE);
+  assert.equal(record.iceReadingMdeg, 1875);
+  assert.equal(record.boilReadingMdeg, 100_000);
+  assert.equal(record.pressurePa, 101_325);
+  assert.equal(record.iceTrueMdeg, 0);
+  assert.equal(record.boilTrueMdeg, 100_000);
+  assert.equal(record.iceAt, 1);
+  assert.equal(record.boilAt, 2);
+  assert.deepEqual(packCalibration(record), COMPLETE);
+});
+
+test("ice and boil points reject a reading that is far from the bath", () => {
+  assert.ok(Math.abs(boilingPointC(101.325) - 100) < 1e-9);
+  assert.throws(() => updateIce(null, { readingC: 25, at: 1 }), /more than 5 °C/);
+  assert.throws(() => updateBoil(null, { readingC: 25, pressureKpa: 101.325, at: 1 }), /more than 5 °C/);
+  const ice = updateIce(null, { readingC: 0.2, at: 10 });
+  assert.equal(ice.icePresent, true);
+  assert.equal(ice.coefficientsValid, false);
+  const both = updateBoil(ice, { readingC: 100, pressureKpa: 101.325, at: 20 });
+  assert.equal(both.coefficientsValid, true);
+  assert.equal(both.pressurePa, 101_325);
+  assert.ok(Math.abs(applyHotJunctionC(both, 0.2) - 0) < 0.002);
+  assert.ok(Math.abs(applyHotJunctionC(both, 100) - 100) < 0.002);
+  assert.deepEqual(unpackCalibration(packCalibration(both)), both);
 });
 
 test("blank and damaged calibration records", () => {
