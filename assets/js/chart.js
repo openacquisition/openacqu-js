@@ -1,6 +1,6 @@
 import uPlot from "../vendor/uPlot.esm.js";
 
-const STROKES = ["#0c5c5c", "#b45309", "#1d4e89", "#7a2f4b", "#3f6212", "#6d28d9"];
+const FALLBACK_STROKE = "#d5dbe3";
 
 export function createChart(container) {
   let plot = null;
@@ -11,8 +11,10 @@ export function createChart(container) {
       destroy();
       return;
     }
-    const next = log.columns.map((column) => column.id).join("|");
-    const width = Math.max(280, container.clientWidth);
+    const next = log.columns.map((column) => `${column.id}:${column.color ?? ""}`).join("|");
+    const style = getComputedStyle(container);
+    const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const width = Math.max(280, container.clientWidth - pad);
     const height = Math.max(260, Math.min(440, Math.round(window.innerHeight * 0.5)));
     if (!plot || next !== signature) {
       destroy();
@@ -28,14 +30,14 @@ export function createChart(container) {
           ],
           series: [
             {},
-            ...log.columns.map((column, index) => ({
+            ...log.columns.map((column) => ({
               label: column.label,
-              stroke: STROKES[index % STROKES.length],
+              stroke: column.color || FALLBACK_STROKE,
               width: 2,
               spanGaps: false,
             })),
           ],
-          legend: { show: true },
+          legend: { show: true, live: false },
           cursor: { drag: { x: false, y: false } },
         },
         toData(log),
@@ -71,8 +73,8 @@ function toData(log) {
 function axis(label) {
   return {
     label,
-    stroke: "#655e54",
-    grid: { stroke: "#e4ddd2", width: 1 },
-    ticks: { stroke: "#e4ddd2", width: 1 },
+    stroke: "#d5dbe3",
+    grid: { stroke: "#2c343e", width: 1 },
+    ticks: { stroke: "#3a424c", width: 1 },
   };
 }

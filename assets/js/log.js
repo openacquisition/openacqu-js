@@ -46,7 +46,12 @@ export function recordSample(log, probes, values, now) {
   let structureChanged = false;
   for (const probe of probes) {
     if (!log.columns.some((column) => column.id === probe.id)) {
-      log.columns.push({ id: probe.id, label: probe.label });
+      log.columns.push({
+        id: probe.id,
+        label: probe.label,
+        color: probe.color?.css ?? null,
+        colorName: probe.color?.name ?? null,
+      });
       structureChanged = true;
     }
   }

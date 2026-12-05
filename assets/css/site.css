@@ -222,16 +222,23 @@ main {
   font-size: 0.92rem;
 }
 
-.pulse {
-  width: 0.55rem;
-  height: 0.55rem;
+.led {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--meter-dim);
+  background: currentColor;
+  box-shadow: 0 0 0.45rem 0.05rem currentColor;
 }
 
-.meter.is-fresh .pulse { background: #8fd0b4; }
+.meter.is-fresh .led {
+  box-shadow: 0 0 0.85rem 0.14rem currentColor;
+}
 
-.meter.is-stale .pulse { background: var(--warn); }
+.meter.is-stale .led {
+  opacity: 0.35;
+  box-shadow: none;
+}
 
 .digits {
   display: flex;
@@ -310,9 +317,10 @@ main {
 .table-scroll {
   overflow: auto;
   max-height: min(70vh, 40rem);
-  border: 1px solid var(--line);
+  border: 1px solid #2a3038;
   border-radius: 0.8rem;
-  background: #faf7f2;
+  background: var(--meter);
+  color: var(--meter-ink);
 }
 
 .sample-table {
@@ -327,16 +335,19 @@ main {
   padding: 0.45rem 0.7rem;
   text-align: right;
   white-space: nowrap;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #2a3038;
 }
 
 .sample-table th {
   position: sticky;
   top: 0;
-  background: #faf7f2;
+  background: var(--meter);
+  color: var(--meter-dim);
   text-align: right;
   font-weight: 650;
 }
+
+.sample-table td { color: #e7edf3; }
 
 .sample-table th:first-child,
 .sample-table td:first-child {
@@ -344,7 +355,8 @@ main {
   left: 0;
   z-index: 1;
   text-align: left;
-  background: #faf7f2;
+  background: var(--meter);
+  color: #d5dbe3;
 }
 
 .sample-table th:first-child {
@@ -352,7 +364,44 @@ main {
   top: 0;
 }
 
-.chart { width: 100%; }
+.series-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.series-label .led {
+  width: 0.55rem;
+  height: 0.55rem;
+  box-shadow: 0 0 0.35rem currentColor;
+}
+
+.chart {
+  width: 100%;
+  padding: 0.75rem 0.5rem 0.35rem;
+  background: var(--meter);
+  color: var(--meter-ink);
+  border: 1px solid #2a3038;
+  border-radius: 0.8rem;
+}
+
+.chart .u-legend { color: var(--meter-ink); }
+
+.chart .u-legend .u-value { display: none; }
+
+.chart .u-legend .u-marker {
+  width: 0.7rem !important;
+  height: 0.7rem !important;
+  border-radius: 50% !important;
+  border-width: 0.35rem !important;
+}
+
+.chart .u-hz .u-cursor-x,
+.chart .u-vt .u-cursor-y { border-right-color: #8b95a3; }
+
+.chart .u-hz .u-cursor-y,
+.chart .u-vt .u-cursor-x { border-bottom-color: #8b95a3; }
 
 .u-legend { font-family: inherit !important; }
 

@@ -1,4 +1,5 @@
 import { createChart } from "./chart.js";
+import { indicatorColor } from "./colors.js";
 import { MAX_SAMPLES, POLL_MS, clearLog, createLog, recordSample, startLog, stopLog } from "./log.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
@@ -25,6 +26,7 @@ let inFlight = false;
 let tick = 0;
 let view = "readout";
 let capped = false;
+let colorCount = 0;
 
 const hidAvailable = typeof navigator !== "undefined" && navigator.hid != null;
 const connectButton = document.querySelector("#connect");
@@ -111,6 +113,7 @@ if (hidAvailable) {
 showView("readout");
 updateControls();
 updateEmpty();
+updateGraphEmpty();
 
 async function runAction(button, action) {
   button.disabled = true;
@@ -141,8 +144,13 @@ async function attachDevice(device) {
 }
 
 function addProbe(probe) {
+  probe.color = indicatorColor(colorCount);
+  colorCount += 1;
   probes.set(probe.id, probe);
   meters.append(buildMeter(probe));
+  void probe.setLed(probe.color).catch((error) => {
+    setNote(`${probe.label} is reading, but its LED stayed off. ${error?.message || ""}`.trim());
+  });
   updateEmpty();
   updateCarouselIndex();
   ensureTimer();
@@ -175,10 +183,12 @@ function buildMeter(probe) {
   const titles = document.createElement("div");
   const name = document.createElement("p");
   name.className = "meter-name";
-  const pulse = document.createElement("span");
-  pulse.className = "pulse";
-  pulse.setAttribute("aria-hidden", "true");
-  name.append(pulse, document.createTextNode(probe.label));
+  const led = document.createElement("span");
+  led.className = "led";
+  led.style.color = probe.color.css;
+  led.title = probe.color.name;
+  led.setAttribute("aria-hidden", "true");
+  name.append(led, document.createTextNode(probe.label));
   const eui = document.createElement("p");
   eui.className = "meter-eui";
   eui.textContent = probe.euiText;
@@ -263,10 +273,10 @@ async function poll() {
     }
     const outcome = recordSample(log, entries, values, performance.now());
     if (outcome.added) {
+      updateGraphEmpty();
       if (outcome.structureChanged) rebuildTable();
       else appendRow(log.samples[log.samples.length - 1]);
       if (view === "graph") chart.sync(log);
-      updateGraphEmpty();
     }
     if (outcome.capped) capped = true;
     updateControls();
@@ -336,7 +346,7 @@ function rebuildTable() {
   for (const column of log.columns) {
     const cell = document.createElement("th");
     cell.scope = "col";
-    cell.textContent = `${column.label} (°C)`;
+    cell.append(seriesLabel(column));
     header.append(cell);
   }
   head.replaceChildren(header);
@@ -359,6 +369,7 @@ function renderRow(sample) {
     const cell = document.createElement("td");
     const value = sample.values[column.id];
     cell.textContent = value == null ? "" : value.toFixed(3);
+    if (column.color) cell.style.color = column.color;
     row.append(cell);
   }
   return row;
@@ -376,16 +387,34 @@ function showView(next) {
     document.querySelector(`#tab-${name}`).setAttribute("aria-selected", name === next ? "true" : "false");
   }
   if (next === "graph") {
-    chart.sync(log);
     updateGraphEmpty();
+    chart.sync(log);
   }
   if (next === "readout") updateCarouselIndex();
+}
+
+function seriesLabel(column) {
+  const label = document.createElement("span");
+  label.className = "series-label";
+  if (column.color) {
+    const led = document.createElement("span");
+    led.className = "led";
+    led.style.color = column.color;
+    led.title = column.colorName || "";
+    led.setAttribute("aria-hidden", "true");
+    label.append(led);
+    label.style.color = column.color;
+  }
+  label.append(document.createTextNode(`${column.label} (°C)`));
+  return label;
 }
 
 function updateGraphEmpty() {
   const hasSamples = log.samples.length > 0 && log.columns.length > 0;
   document.querySelector("#graph-empty").hidden = hasSamples;
   document.querySelector("#table-empty").hidden = hasSamples;
+  document.querySelector("#table-scroll").hidden = !hasSamples;
+  document.querySelector("#chart").hidden = !hasSamples;
 }
 
 function updateEmpty() {

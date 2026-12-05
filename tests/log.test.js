@@ -21,6 +21,8 @@ test("start, stop, and clear share one sample log", () => {
   assert.equal(second.structureChanged, true);
   assert.equal(log.samples[1].values.a, 22);
   assert.equal(log.samples[1].values.b, 19);
+  assert.equal(log.columns[0].color, null);
+  assert.equal(log.columns[1].color, null);
   assert.equal(log.samples[0].values.b ?? null, null);
   stopLog(log);
   assert.equal(recordSample(log, probes, { a: 3, b: 4 }, 2500).added, false);

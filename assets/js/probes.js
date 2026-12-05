@@ -20,6 +20,21 @@ import {
 const SETTLE_MS = 50;
 const READY_MS = 2000;
 
+// LP5817 independent address. OUT0 is red, OUT1 green, OUT2 blue.
+const LED_ADDRESS = 0x2d;
+const LED_INIT = [
+  [0x00, 0x01], // CHIP_EN
+  [0x01, 0x00], // 25.5 mA full scale
+  [0x02, 0x07], // enable OUT0, OUT1, OUT2
+  [0x0f, 0x55], // latch DEV_CONFIG
+  [0x14, 0xff],
+  [0x15, 0xff],
+  [0x16, 0xff], // full dot current
+  [0x18, 0x00],
+  [0x19, 0x00],
+  [0x1a, 0x00], // PWM starts off
+];
+
 export function probeLabel(eui, prefix) {
   const text = formatEui(eui);
   const tail = text.slice(-5).replace("-", "");
@@ -90,9 +105,38 @@ class Temp1Probe {
     this.label = probeLabel(info.eui, "TMP1");
     this.euiText = formatEui(info.eui);
     this.settings = { type: "—", filter: "—", resolutionBits: "—" };
+    this.ledReady = false;
+    this.color = null;
+    this._tail = Promise.resolve();
   }
 
-  async refreshSettings() {
+  run(task) {
+    const run = this._tail.then(task, task);
+    this._tail = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
+  }
+
+  refreshSettings() {
+    return this.run(() => this.readSettings());
+  }
+
+  readFast() {
+    return this.run(() => this.readTemperature());
+  }
+
+  setLed(color) {
+    this.color = color;
+    return this.run(() => this.writeLed(color.pwm));
+  }
+
+  close() {
+    return this.run(() => this.shutdown());
+  }
+
+  async readSettings() {
     const sensor = (await this.engine.readRegister(MCP9600_ADDRESS, 0x05, 1))[0];
     const device = (await this.engine.readRegister(MCP9600_ADDRESS, 0x06, 1))[0];
     const decoded = decodeSensorConfig(sensor);
@@ -103,7 +147,7 @@ class Temp1Probe {
     };
   }
 
-  async readFast() {
+  async readTemperature() {
     // Registers 0x00 through 0x04 are contiguous: hot, delta, cold, raw, status.
     const raw = await this.engine.readRegister(MCP9600_ADDRESS, 0x00, 10);
     if (raw.length < 10) throw new Error("Temperature reading was short");
@@ -129,7 +173,19 @@ class Temp1Probe {
     };
   }
 
-  async close() {
+  async writeLed(pwm) {
+    for (const [register, value] of ledWrites(pwm, this.ledReady)) {
+      await this.engine.write(LED_ADDRESS, [register, value]);
+    }
+    this.ledReady = true;
+  }
+
+  async shutdown() {
+    try {
+      await this.writeLed([0, 0, 0]);
+    } catch {
+      /* The cable may already be gone. */
+    }
     await this.engine.transport.close();
   }
 }
@@ -167,7 +223,11 @@ export function createSimulatedTemp1() {
     label: probeLabel(eui, "SIM"),
     euiText: formatEui(eui),
     calibrationError: null,
+    color: null,
     async refreshSettings() {},
+    async setLed(color) {
+      this.color = color;
+    },
     async readFast() {
       const seconds = (performance.now() - started) / 1000;
       const hotC = 24.6 + Math.sin(seconds / 6 + phase) * 1.7 + Math.sin(seconds / 1.6) * 0.12;
@@ -186,6 +246,12 @@ export function createSimulatedTemp1() {
     },
     async close() {},
   };
+}
+
+export function ledWrites(pwm, initialized) {
+  const writes = initialized ? [] : LED_INIT.map((pair) => [...pair]);
+  writes.push([0x18, pwm[0]], [0x19, pwm[1]], [0x1a, pwm[2]]);
+  return writes;
 }
 
 function sleep(ms) {
