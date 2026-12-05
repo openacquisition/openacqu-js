@@ -1,6 +1,6 @@
 import { createChart } from "./chart.js";
 import { indicatorColor } from "./colors.js";
-import { MAX_SAMPLES, POLL_MS, clearLog, createLog, recordSample, startLog, stopLog } from "./log.js";
+import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSampleTime, recordSample, startLog, stopLog } from "./log.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
 
@@ -70,7 +70,7 @@ document.querySelector("#simulate").addEventListener("click", () => {
 document.querySelector("#start").addEventListener("click", () => {
   if (log.samples.length >= MAX_SAMPLES) return;
   capped = false;
-  startLog(log, performance.now());
+  startLog(log);
   updateControls();
 });
 
@@ -271,7 +271,7 @@ async function poll() {
         values[probe.id] = reading.hotC;
       }
     }
-    const outcome = recordSample(log, entries, values, performance.now());
+    const outcome = recordSample(log, entries, values);
     if (outcome.added) {
       updateGraphEmpty();
       if (outcome.structureChanged) rebuildTable();
@@ -363,7 +363,7 @@ function appendRow(sample) {
 function renderRow(sample) {
   const row = document.createElement("tr");
   const time = document.createElement("td");
-  time.textContent = sample.t.toFixed(3);
+  time.textContent = formatSampleTime(sample.t);
   row.append(time);
   for (const column of log.columns) {
     const cell = document.createElement("td");

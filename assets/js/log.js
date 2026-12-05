@@ -3,19 +3,19 @@
 export const POLL_MS = 500;
 export const MAX_SAMPLES = 30 * 60 * (1000 / POLL_MS);
 
+const PERIOD_S = POLL_MS / 1000;
+
 export function createLog() {
   return {
     recording: false,
-    startedAt: null,
     samples: [],
     columns: [],
   };
 }
 
-export function startLog(log, now) {
+export function startLog(log) {
   if (log.samples.length >= MAX_SAMPLES) return false;
   log.recording = true;
-  if (log.startedAt == null) log.startedAt = now;
   return true;
 }
 
@@ -25,9 +25,18 @@ export function stopLog(log) {
 
 export function clearLog(log) {
   log.recording = false;
-  log.startedAt = null;
   log.samples = [];
   log.columns = [];
+}
+
+/** Sample time is the reading index times the poll period, starting at 0. */
+export function sampleTime(index) {
+  return index * PERIOD_S;
+}
+
+export function formatSampleTime(seconds) {
+  const fraction = String(PERIOD_S).split(".")[1] ?? "";
+  return seconds.toFixed(fraction.length);
 }
 
 /**
@@ -35,9 +44,9 @@ export function clearLog(log) {
  * missed this tick. Returns whether the column set changed and whether the
  * 30 minute cap stopped the recording.
  */
-export function recordSample(log, probes, values, now) {
+export function recordSample(log, probes, values) {
   const idle = { added: false, capped: false, structureChanged: false };
-  if (!log.recording || log.startedAt == null) return idle;
+  if (!log.recording) return idle;
   if (log.samples.length >= MAX_SAMPLES) {
     log.recording = false;
     return { added: false, capped: true, structureChanged: false };
@@ -60,7 +69,7 @@ export function recordSample(log, probes, values, now) {
     const value = values[column.id];
     row[column.id] = Number.isFinite(value) ? value : null;
   }
-  log.samples.push({ t: (now - log.startedAt) / 1000, values: row });
+  log.samples.push({ t: sampleTime(log.samples.length), values: row });
   const capped = log.samples.length >= MAX_SAMPLES;
   if (capped) log.recording = false;
   return { added: true, capped, structureChanged };

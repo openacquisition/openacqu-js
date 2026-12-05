@@ -388,7 +388,9 @@ main {
 
 .chart .u-legend { color: var(--meter-ink); }
 
-.chart .u-legend .u-value { display: none; }
+.chart .u-legend .u-series:first-child .u-marker {
+  display: none;
+}
 
 .chart .u-legend .u-marker {
   width: 0.7rem !important;

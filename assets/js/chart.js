@@ -1,4 +1,5 @@
 import uPlot from "../vendor/uPlot.esm.js";
+import { formatSampleTime } from "./log.js";
 
 const FALLBACK_STROKE = "#d5dbe3";
 
@@ -15,7 +16,8 @@ export function createChart(container) {
     const style = getComputedStyle(container);
     const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     const width = Math.max(280, container.clientWidth - pad);
-    const height = Math.max(260, Math.min(440, Math.round(window.innerHeight * 0.5)));
+    const room = window.innerHeight - container.getBoundingClientRect().top - 88;
+    const height = Math.max(220, Math.min(420, Math.round(room)));
     if (!plot || next !== signature) {
       destroy();
       signature = next;
@@ -29,15 +31,19 @@ export function createChart(container) {
             axis("Temperature (°C)"),
           ],
           series: [
-            {},
+            {
+              label: "Time (s)",
+              value: (_plot, raw) => (raw == null ? "—" : formatSampleTime(raw)),
+            },
             ...log.columns.map((column) => ({
               label: column.label,
               stroke: column.color || FALLBACK_STROKE,
               width: 2,
               spanGaps: false,
+              value: (_plot, raw) => (raw == null ? "—" : Number(raw).toFixed(2)),
             })),
           ],
-          legend: { show: true, live: false },
+          legend: { show: true, live: true },
           cursor: { drag: { x: false, y: false } },
         },
         toData(log),
