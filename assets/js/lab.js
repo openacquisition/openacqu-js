@@ -1,6 +1,6 @@
 import { createChart } from "./chart.js";
 import { indicatorColor } from "./colors.js";
-import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSampleTime, msUntilNextSample, nextSampleIndex, recordSample, startLog, stopLog } from "./log.js";
+import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSampleTime, msUntilNextSample, nextSampleIndex, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog } from "./log.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
 
@@ -84,11 +84,16 @@ document.querySelector("#stop").addEventListener("click", () => {
   updateControls();
 });
 
+document.querySelector("#copy-table").addEventListener("click", () => {
+  void copyTable();
+});
+
 document.querySelector("#clear").addEventListener("click", () => {
   capped = false;
   recordDue = false;
   clearRecordTimer();
   clearLog(log);
+  document.querySelector("#copy-status").textContent = "";
   document.querySelector("#sample-head").replaceChildren();
   document.querySelector("#sample-body").replaceChildren();
   chart.sync(log);
@@ -476,10 +481,33 @@ function scrollMeters(direction) {
   meters.scrollBy({ left: direction * meters.clientWidth, behavior: "smooth" });
 }
 
+async function copyTable() {
+  const status = document.querySelector("#copy-status");
+  if (log.samples.length === 0) return;
+  const plain = spreadsheetTable(log);
+  const html = spreadsheetHtml(log);
+  try {
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+          "text/html": new Blob([html], { type: "text/html" }),
+        }),
+      ]);
+    } else {
+      await navigator.clipboard.writeText(plain);
+    }
+    status.textContent = "Copied. Paste into Google Sheets.";
+  } catch (error) {
+    status.textContent = error?.message || "Could not copy the table.";
+  }
+}
+
 function updateControls() {
   const start = document.querySelector("#start");
   const stop = document.querySelector("#stop");
   const clear = document.querySelector("#clear");
+  document.querySelector("#copy-table").disabled = log.samples.length === 0;
   start.disabled = log.recording || log.samples.length >= MAX_SAMPLES;
   stop.disabled = !log.recording;
   clear.disabled = log.samples.length === 0 && !log.recording;

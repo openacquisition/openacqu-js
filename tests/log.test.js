@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MAX_SAMPLES, clearLog, createLog, msUntilNextSample, nextSampleIndex, recordSample, startLog, stopLog, withTimeGaps } from "../assets/js/log.js";
+import { MAX_SAMPLES, clearLog, createLog, msUntilNextSample, nextSampleIndex, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog, withTimeGaps } from "../assets/js/log.js";
 
 const probes = [
   { id: "a", label: "TMP1 A" },
@@ -74,4 +74,19 @@ test("recording stops at the half-second cap", () => {
   assert.equal(log.samples[1].t, 0.5);
   assert.equal(log.samples[MAX_SAMPLES - 1].t, (MAX_SAMPLES - 1) * 0.5);
   assert.equal(startLog(log), false);
+});
+
+test("the sheet copy is a tab-separated table", () => {
+  const log = createLog();
+  startLog(log);
+  recordSample(log, probes, { a: 21.5 }, 0, 0);
+  recordSample(log, probes, { a: 22 }, 1, 500);
+  const text = spreadsheetTable(log);
+  assert.equal(
+    text,
+    "Time (s)\tTMP1 A (°C)\tTMP1 B (°C)\r\n0.0\t21.500\t\r\n0.5\t22.000\t\r\n",
+  );
+  const html = spreadsheetHtml(log);
+  assert.match(html, /<td>Time \(s\)<\/td><td>TMP1 A \(°C\)<\/td><td>TMP1 B \(°C\)<\/td>/);
+  assert.match(html, /<td>0.5<\/td><td>22.000<\/td><td><\/td>/);
 });

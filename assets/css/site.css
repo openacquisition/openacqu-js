@@ -107,7 +107,7 @@ main {
 
 .steps li + li, .support li + li { margin-top: 0.45rem; }
 
-.button, .text-button, .view-switch button, .record-actions button, .carousel-nav button {
+.button, .text-button, .view-switch button, .record-actions button, .table-tools button, .carousel-nav button {
   font: inherit;
   cursor: pointer;
   border-radius: 999px;
@@ -125,13 +125,13 @@ main {
   text-decoration: none;
 }
 
-.button.secondary, .record-actions button, .carousel-nav button, .text-button, .view-switch button {
+.button.secondary, .record-actions button, .table-tools button, .carousel-nav button, .text-button, .view-switch button {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--shadow-line);
 }
 
-.button:disabled, .record-actions button:disabled, .text-button:disabled {
+.button:disabled, .record-actions button:disabled, .table-tools button:disabled, .text-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
@@ -150,14 +150,14 @@ main {
   border-bottom: 1px solid var(--line);
 }
 
-.transport-actions, .record-actions, .view-switch, .carousel-nav {
+.transport-actions, .record-actions, .table-tools, .view-switch, .carousel-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
 }
 
-.record-actions button, .carousel-nav button, .view-switch button, .text-button {
+.record-actions button, .table-tools button, .carousel-nav button, .view-switch button, .text-button {
   min-height: 2.75rem;
   padding: 0.35rem 0.9rem;
 }
@@ -417,6 +417,7 @@ main {
   .facts { gap: 0.25rem 0.75rem; }
   .button,
   .record-actions button,
+  .table-tools button,
   .view-switch button,
   .carousel-nav button,
   .text-button {

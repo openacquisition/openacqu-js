@@ -38,6 +38,10 @@
     </div>
 
     <div id="table-view" role="tabpanel" aria-labelledby="tab-table" hidden>
+      <div class="table-tools">
+        <button type="button" id="copy-table" disabled>Copy for Sheets</button>
+        <p id="copy-status" class="status" role="status"></p>
+      </div>
       <p id="table-empty" class="empty">Start a recording to collect samples.</p>
       <div id="table-scroll" class="table-scroll">
         <table class="sample-table">

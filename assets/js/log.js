@@ -118,3 +118,39 @@ export function withTimeGaps(samples) {
   }
   return { times, rows };
 }
+
+function sheetCell(value) {
+  return String(value).replace(/[\t\r\n]/g, " ");
+}
+
+/** Tab-separated text. Google Sheets splits this into cells on paste. */
+export function spreadsheetTable(log) {
+  const header = ["Time (s)", ...log.columns.map((column) => `${column.label} (°C)`)];
+  const lines = [header.map(sheetCell)];
+  for (const sample of log.samples) {
+    lines.push([
+      formatSampleTime(sample.t),
+      ...log.columns.map((column) => {
+        const value = sample.values[column.id];
+        return value == null ? "" : value.toFixed(3);
+      }),
+    ]);
+  }
+  return `${lines.map((line) => line.join("\t")).join("\r\n")}\r\n`;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/** HTML table, which Google Sheets prefers when both clipboard types are present. */
+export function spreadsheetHtml(log) {
+  const rows = spreadsheetTable(log)
+    .split("\r\n")
+    .filter((line) => line.length > 0)
+    .map((line) => `<tr>${line.split("\t").map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`);
+  return `<meta charset="utf-8"><table><tbody>${rows.join("")}</tbody></table>`;
+}
