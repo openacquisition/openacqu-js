@@ -8,6 +8,8 @@ const PERIOD_S = POLL_MS / 1000;
 export function createLog() {
   return {
     recording: false,
+    origin: null,
+    lastIndex: -1,
     samples: [],
     columns: [],
   };
@@ -25,8 +27,29 @@ export function stopLog(log) {
 
 export function clearLog(log) {
   log.recording = false;
+  log.origin = null;
+  log.lastIndex = -1;
   log.samples = [];
   log.columns = [];
+}
+
+/**
+ * Grid slot for the next reading. The first sample is slot 0. After that,
+ * the slot is the next period boundary on the clock established by that sample.
+ * A reading up to 20 ms late still belongs to the boundary it just missed.
+ */
+export function nextSampleIndex(log, now) {
+  if (log.origin == null) return 0;
+  const elapsed = now - log.origin;
+  const index = Math.ceil((elapsed - 20) / POLL_MS);
+  return Math.max(0, index, log.lastIndex + 1);
+}
+
+/** Milliseconds until the next grid reading. Zero means it is due now. */
+export function msUntilNextSample(log, now) {
+  if (log.origin == null) return 0;
+  const index = nextSampleIndex(log, now);
+  return Math.max(0, log.origin + index * POLL_MS - now);
 }
 
 /** Sample time is the reading index times the poll period, starting at 0. */
@@ -40,13 +63,15 @@ export function formatSampleTime(seconds) {
 }
 
 /**
- * Append one row. `values` maps probe id to a number, or omits a probe that
- * missed this tick. Returns whether the column set changed and whether the
- * 30 minute cap stopped the recording.
+ * Append the reading for grid slot `index`. The first slot anchors the clock
+ * at `now`. Later slots keep that clock, so a pause leaves a gap instead of
+ * closing the timeline. Returns whether the column set changed and whether
+ * the 30 minute cap stopped the recording.
  */
-export function recordSample(log, probes, values) {
+export function recordSample(log, probes, values, index, now) {
   const idle = { added: false, capped: false, structureChanged: false };
   if (!log.recording) return idle;
+  if (!Number.isInteger(index) || index < 0 || index <= log.lastIndex) return idle;
   if (log.samples.length >= MAX_SAMPLES) {
     log.recording = false;
     return { added: false, capped: true, structureChanged: false };
@@ -69,8 +94,27 @@ export function recordSample(log, probes, values) {
     const value = values[column.id];
     row[column.id] = Number.isFinite(value) ? value : null;
   }
-  log.samples.push({ t: sampleTime(log.samples.length), values: row });
+  if (log.origin == null) log.origin = now ?? 0;
+  log.lastIndex = index;
+  log.samples.push({ t: sampleTime(index), values: row });
   const capped = log.samples.length >= MAX_SAMPLES;
   if (capped) log.recording = false;
   return { added: true, capped, structureChanged };
+}
+
+/** Place a null between readings that skipped one or more periods, so a line breaks across a pause. */
+export function withTimeGaps(samples) {
+  const times = [];
+  const rows = [];
+  let previous = null;
+  for (const sample of samples) {
+    if (previous != null && sample.t - previous > PERIOD_S + 1e-6) {
+      times.push(previous + PERIOD_S);
+      rows.push(null);
+    }
+    times.push(sample.t);
+    rows.push(sample);
+    previous = sample.t;
+  }
+  return { times, rows };
 }

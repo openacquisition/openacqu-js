@@ -1,6 +1,6 @@
 import { createChart } from "./chart.js";
 import { indicatorColor } from "./colors.js";
-import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSampleTime, recordSample, startLog, stopLog } from "./log.js";
+import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSampleTime, msUntilNextSample, nextSampleIndex, recordSample, startLog, stopLog } from "./log.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
 
@@ -21,7 +21,9 @@ const note = document.querySelector("#transport-note");
 const recordStatus = document.querySelector("#record-status");
 const carouselIndex = document.querySelector("#carousel-index");
 
-let timer = null;
+let meterTimer = null;
+let recordTimer = null;
+let recordDue = false;
 let inFlight = false;
 let tick = 0;
 let view = "readout";
@@ -70,17 +72,22 @@ document.querySelector("#simulate").addEventListener("click", () => {
 document.querySelector("#start").addEventListener("click", () => {
   if (log.samples.length >= MAX_SAMPLES) return;
   capped = false;
-  startLog(log);
+  if (!startLog(log)) return;
+  armRecording();
   updateControls();
 });
 
 document.querySelector("#stop").addEventListener("click", () => {
   stopLog(log);
+  recordDue = false;
+  clearRecordTimer();
   updateControls();
 });
 
 document.querySelector("#clear").addEventListener("click", () => {
   capped = false;
+  recordDue = false;
+  clearRecordTimer();
   clearLog(log);
   document.querySelector("#sample-head").replaceChildren();
   document.querySelector("#sample-body").replaceChildren();
@@ -153,7 +160,8 @@ function addProbe(probe) {
   });
   updateEmpty();
   updateCarouselIndex();
-  ensureTimer();
+  ensureMeterTimer();
+  if (log.recording) armRecording();
   updateControls();
 }
 
@@ -165,9 +173,11 @@ function removeProbe(id) {
   void probe.close();
   updateEmpty();
   updateCarouselIndex();
-  if (probes.size === 0 && timer) {
-    clearInterval(timer);
-    timer = null;
+  if (probes.size === 0) {
+    clearInterval(meterTimer);
+    meterTimer = null;
+    recordDue = false;
+    clearRecordTimer();
   }
   updateControls();
 }
@@ -237,51 +247,82 @@ function buildMeter(probe) {
   return article;
 }
 
-function ensureTimer() {
-  if (timer || probes.size === 0) return;
-  timer = setInterval(() => {
-    void poll();
+function ensureMeterTimer() {
+  if (meterTimer || probes.size === 0) return;
+  meterTimer = setInterval(() => {
+    void poll(false);
   }, POLL_MS);
 }
 
-async function poll() {
+function clearRecordTimer() {
+  if (recordTimer == null) return;
+  clearTimeout(recordTimer);
+  recordTimer = null;
+}
+
+function armRecording() {
+  if (recordTimer != null || !log.recording || probes.size === 0) return;
+  const wait = msUntilNextSample(log, performance.now());
+  recordTimer = setTimeout(() => {
+    recordTimer = null;
+    void poll(true);
+  }, wait);
+}
+
+async function poll(record) {
+  if (record) recordDue = true;
   if (inFlight || probes.size === 0) return;
   inFlight = true;
-  tick += 1;
-  const detailed = tick % 4 === 1;
   try {
-    const entries = [...probes.values()];
-    const settled = await Promise.all(
-      entries.map(async (probe) => {
-        try {
-          if (detailed) await probe.refreshSettings();
-          return [probe, await probe.readFast()];
-        } catch (error) {
-          return [probe, { error }];
+    do {
+      const take = recordDue && log.recording;
+      recordDue = false;
+      const started = performance.now();
+      tick += 1;
+      const detailed = tick % 4 === 1;
+      const entries = [...probes.values()];
+      const settled = await Promise.all(
+        entries.map(async (probe) => {
+          try {
+            if (detailed) await probe.refreshSettings();
+            return [probe, await probe.readFast()];
+          } catch (error) {
+            return [probe, { error }];
+          }
+        }),
+      );
+      const values = {};
+      for (const [probe, reading] of settled) {
+        if (reading.error) {
+          markMeterError(probe.id);
+          values[probe.id] = null;
+        } else {
+          updateMeter(probe.id, reading);
+          values[probe.id] = reading.hotC;
         }
-      }),
-    );
-    const values = {};
-    for (const [probe, reading] of settled) {
-      if (reading.error) {
-        markMeterError(probe.id);
-        values[probe.id] = null;
-      } else {
-        updateMeter(probe.id, reading);
-        values[probe.id] = reading.hotC;
       }
-    }
-    const outcome = recordSample(log, entries, values);
-    if (outcome.added) {
-      updateGraphEmpty();
-      if (outcome.structureChanged) rebuildTable();
-      else appendRow(log.samples[log.samples.length - 1]);
-      if (view === "graph") chart.sync(log);
-    }
-    if (outcome.capped) capped = true;
-    updateControls();
+      if (!take || !log.recording) continue;
+      const finished = performance.now();
+      let index = log.origin == null ? 0 : nextSampleIndex(log, started);
+      if (log.origin != null && finished >= log.origin + (index + 1) * POLL_MS) {
+        index = nextSampleIndex(log, finished);
+      }
+      const outcome = recordSample(log, entries, values, index, finished);
+      if (outcome.added) {
+        updateGraphEmpty();
+        if (outcome.structureChanged) rebuildTable();
+        else appendRow(log.samples[log.samples.length - 1]);
+        if (view === "graph") chart.sync(log);
+      }
+      if (outcome.capped) {
+        capped = true;
+        clearRecordTimer();
+      }
+      updateControls();
+    } while (recordDue && log.recording);
   } finally {
     inFlight = false;
+    if (log.recording) armRecording();
   }
 }
 

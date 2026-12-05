@@ -38,12 +38,13 @@ test("the first LED update enables the LP5817 and then writes PWM", () => {
 
 test("a sample column keeps the probe color", () => {
   const log = createLog();
-  startLog(log, 0);
+  startLog(log);
   recordSample(
     log,
     [{ id: "a", label: "TMP1 A", color: indicatorColor(1) }],
     { a: 20 },
-    500,
+    0,
+    0,
   );
   assert.equal(log.columns[0].color, "#ffff00");
   assert.equal(log.columns[0].colorName, "yellow");

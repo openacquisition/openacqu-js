@@ -1,5 +1,5 @@
 import uPlot from "../vendor/uPlot.esm.js";
-import { formatSampleTime } from "./log.js";
+import { formatSampleTime, withTimeGaps } from "./log.js";
 
 const FALLBACK_STROKE = "#d5dbe3";
 
@@ -65,10 +65,12 @@ export function createChart(container) {
 }
 
 function toData(log) {
+  const series = withTimeGaps(log.samples);
   return [
-    log.samples.map((sample) => sample.t),
+    series.times,
     ...log.columns.map((column) =>
-      log.samples.map((sample) => {
+      series.rows.map((sample) => {
+        if (sample == null) return null;
         const value = sample.values[column.id];
         return value == null ? null : value;
       }),
