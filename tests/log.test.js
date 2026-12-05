@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MAX_SAMPLES, clearLog, createLog, msUntilNextSample, nextSampleIndex, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog, withTimeGaps } from "../assets/js/log.js";
+import { MAX_SAMPLES, MAX_SAMPLE_MS, MIN_SAMPLE_MS, clearLog, createLog, formatSamplePeriod, msUntilNextSample, nextSampleIndex, normalizeSamplePeriod, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog, withTimeGaps } from "../assets/js/log.js";
 
 const probes = [
   { id: "a", label: "TMP1 A" },
@@ -89,4 +89,32 @@ test("the sheet copy is a tab-separated table", () => {
   const html = spreadsheetHtml(log);
   assert.match(html, /<td>Time \(s\)<\/td><td>TMP1 A \(°C\)<\/td><td>TMP1 B \(°C\)<\/td>/);
   assert.match(html, /<td>0.5<\/td><td>22.000<\/td><td><\/td>/);
+});
+
+test("the record period snaps to half-second steps and keeps one clock", () => {
+  assert.equal(normalizeSamplePeriod(0.2), MIN_SAMPLE_MS);
+  assert.equal(normalizeSamplePeriod(0.8), 1000);
+  assert.equal(normalizeSamplePeriod(1.5), 1500);
+  assert.equal(normalizeSamplePeriod(90_000), MAX_SAMPLE_MS);
+  assert.equal(formatSamplePeriod(500), "0.5");
+  assert.equal(formatSamplePeriod(2000), "2");
+  const log = createLog();
+  log.periodMs = 2000;
+  startLog(log);
+  recordSample(log, probes, { a: 20 }, 0, 0);
+  assert.equal(log.samples[0].t, 0);
+  assert.equal(nextSampleIndex(log, 1200), 1);
+  assert.equal(msUntilNextSample(log, 1200), 800);
+  recordSample(log, probes, { a: 21 }, 1, 2000);
+  assert.equal(log.samples[1].t, 2);
+  log.periodMs = 5000;
+  assert.equal(nextSampleIndex(log, 2400), 1);
+  assert.equal(msUntilNextSample(log, 2400), 2600);
+  recordSample(log, probes, { a: 22 }, 1, 5000);
+  assert.deepEqual(
+    log.samples.map((sample) => sample.t),
+    [0, 2, 5],
+  );
+  clearLog(log);
+  assert.equal(log.periodMs, 5000);
 });

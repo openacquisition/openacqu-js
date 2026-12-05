@@ -162,6 +162,24 @@ main {
   padding: 0.35rem 0.9rem;
 }
 
+.sample-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sample-rate input {
+  width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--shadow-line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}
+
 #start:not(:disabled) {
   background: var(--accent);
   color: var(--accent-ink);
@@ -418,6 +436,7 @@ main {
   .button,
   .record-actions button,
   .table-tools button,
+  .sample-rate input,
   .view-switch button,
   .carousel-nav button,
   .text-button {

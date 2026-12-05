@@ -1,6 +1,6 @@
 import { createChart } from "./chart.js";
 import { indicatorColor } from "./colors.js";
-import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSampleTime, msUntilNextSample, nextSampleIndex, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog } from "./log.js";
+import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSamplePeriod, formatSampleTime, msUntilNextSample, nextSampleIndex, normalizeSamplePeriod, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog } from "./log.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
 
@@ -86,6 +86,16 @@ document.querySelector("#stop").addEventListener("click", () => {
 
 document.querySelector("#copy-table").addEventListener("click", () => {
   void copyTable();
+});
+
+const periodInput = document.querySelector("#sample-period");
+periodInput.addEventListener("change", () => {
+  log.periodMs = normalizeSamplePeriod(Number(periodInput.value));
+  periodInput.value = formatSamplePeriod(log.periodMs);
+  if (!log.recording) return;
+  recordDue = false;
+  clearRecordTimer();
+  armRecording();
 });
 
 document.querySelector("#clear").addEventListener("click", () => {
@@ -309,7 +319,7 @@ async function poll(record) {
       if (!take || !log.recording) continue;
       const finished = performance.now();
       let index = log.origin == null ? 0 : nextSampleIndex(log, started);
-      if (log.origin != null && finished >= log.origin + (index + 1) * POLL_MS) {
+      if (log.origin != null && finished >= log.origin + (index + 1) * log.periodMs) {
         index = nextSampleIndex(log, finished);
       }
       const outcome = recordSample(log, entries, values, index, finished);

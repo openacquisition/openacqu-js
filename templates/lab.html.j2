@@ -18,6 +18,11 @@
         <button type="button" id="start">Start</button>
         <button type="button" id="stop">Stop</button>
         <button type="button" id="clear">Clear</button>
+        <label class="sample-rate" for="sample-period" title="How often a reading is added to the table and graph. The live readout stays at 2 per second.">
+          Record every
+          <input id="sample-period" type="number" min="0.5" max="86400" step="0.5" value="0.5" inputmode="decimal">
+          s
+        </label>
         <p id="record-status" class="status" role="status">Idle</p>
       </div>
       <div class="view-switch" role="tablist" aria-label="Presentations">
