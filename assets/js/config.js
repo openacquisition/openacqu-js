@@ -8,6 +8,7 @@ export const KEYS = Object.freeze({
   version: "config.version",
   tableVisible: "lab.view.table.visible",
   graphVisible: "lab.view.graph.visible",
+  logsVisible: "lab.view.logs.visible",
   readingInterval: "lab.reading.interval",
   detailsVisible: "tmp1.meter.details.visible",
   calibrationVisible: "tmp1.meter.calibration.visible",
@@ -16,6 +17,7 @@ export const KEYS = Object.freeze({
 export const DEFAULTS = Object.freeze({
   tableVisible: true,
   graphVisible: true,
+  logsVisible: false,
   readingIntervalS: MIN_SAMPLE_MS / 1000,
   detailsVisible: false,
   calibrationVisible: false,
@@ -26,6 +28,7 @@ export function readConfig(controls) {
   return {
     tableVisible: controls.table.checked,
     graphVisible: controls.graph.checked,
+    logsVisible: controls.logs.checked,
     readingIntervalS: normalizeSamplePeriod(Number(controls.period.value)) / 1000,
     detailsVisible: controls.details.checked,
     calibrationVisible: controls.calibration.checked,
@@ -70,6 +73,16 @@ export function parseConfig(entries) {
       else {
         settings.graphVisible = parsed;
         present.add("graphVisible");
+      }
+      continue;
+    }
+
+    if (key === KEYS.logsVisible) {
+      const parsed = parseBoolean(value);
+      if (parsed == null) skipped.push(key);
+      else {
+        settings.logsVisible = parsed;
+        present.add("logsVisible");
       }
       continue;
     }
@@ -128,6 +141,7 @@ export function configSpreadsheet(settings) {
     [KEYS.version, String(CONFIG_VERSION)],
     [KEYS.tableVisible, String(settings.tableVisible)],
     [KEYS.graphVisible, String(settings.graphVisible)],
+    [KEYS.logsVisible, String(settings.logsVisible)],
     [KEYS.readingInterval, formatSamplePeriod(settings.readingIntervalS * 1000)],
     [KEYS.detailsVisible, String(settings.detailsVisible)],
     [KEYS.calibrationVisible, String(settings.calibrationVisible)],

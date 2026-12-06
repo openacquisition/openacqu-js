@@ -40,6 +40,9 @@
         <li class="nav-item" role="presentation">
           <button class="nav-link" id="tab-graph" data-bs-toggle="tab" data-bs-target="#graph-view" data-view="graph" type="button" role="tab" aria-controls="graph-view" aria-selected="false">Graph</button>
         </li>
+        <li class="nav-item" role="presentation" hidden>
+          <button class="nav-link" id="tab-logs" data-bs-toggle="tab" data-bs-target="#logs-view" data-view="logs" type="button" role="tab" aria-controls="logs-view" aria-selected="false" disabled>Logs</button>
+        </li>
         <li class="nav-item" role="presentation">
           <button class="nav-link" id="tab-configure" data-bs-toggle="tab" data-bs-target="#configure-view" data-view="configure" type="button" role="tab" aria-controls="configure-view" aria-selected="false">Configure Lab</button>
         </li>
@@ -70,6 +73,13 @@
       <div id="chart" class="chart"></div>
     </div>
 
+    <div class="tab-pane" id="logs-view" role="tabpanel" aria-labelledby="tab-logs" tabindex="0">
+      <div class="lab-console-tools">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="clear-lab-log">Clear log</button>
+      </div>
+      <pre id="lab-console" class="lab-console" aria-live="polite" aria-relevant="additions"></pre>
+    </div>
+
     <div class="tab-pane" id="configure-view" role="tabpanel" aria-labelledby="tab-configure" tabindex="0">
       <div class="configure-layout">
         <div class="configure-params">
@@ -82,6 +92,10 @@
             <div class="form-check">
               <input class="form-check-input" type="checkbox" id="enable-graph" checked>
               <label class="form-check-label" for="enable-graph">Show graph</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="enable-logs">
+              <label class="form-check-label" for="enable-logs">Show logs</label>
             </div>
           </fieldset>
           <fieldset class="lab-settings">

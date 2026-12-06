@@ -189,6 +189,46 @@
   pointer-events: none;
 }
 
+.lab-console-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.lab-console {
+  margin: 0;
+  min-height: 18rem;
+  max-height: min(70vh, 36rem);
+  overflow: auto;
+  padding: 0.85rem 1rem;
+  border: 1px solid #1c2430;
+  border-radius: 0.35rem;
+  background: #0f141b;
+  color: #d7dee8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lab-console:empty::before {
+  content: "Waiting for lab events…";
+  color: #7f8b9a;
+}
+
+.lab-console-line {
+  display: block;
+}
+
+.lab-console-line.is-warn {
+  color: #f0c674;
+}
+
+.lab-console-line.is-error {
+  color: #ff8f8f;
+}
+
 .note, .status, .empty {
   margin: 0;
   color: var(--bs-secondary-color);

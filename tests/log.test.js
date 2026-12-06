@@ -56,6 +56,15 @@ test("a pause keeps the original clock and leaves a gap", () => {
   const gaps = withTimeGaps(log.samples);
   assert.deepEqual(gaps.times, [0, 0.5, 1, 1.5, 3.5]);
   assert.equal(gaps.rows[3], null);
+  // One skipped slot stays connected; two or more still break the line.
+  assert.deepEqual(withTimeGaps([
+    { t: 0, periodS: 0.5 },
+    { t: 1, periodS: 0.5 },
+  ]).rows.includes(null), false);
+  assert.equal(withTimeGaps([
+    { t: 0, periodS: 0.5 },
+    { t: 1.5, periodS: 0.5 },
+  ]).rows[1], null);
   clearLog(log);
   assert.equal(log.origin, null);
   assert.equal(nextSampleIndex(log, resumedAt), 0);
