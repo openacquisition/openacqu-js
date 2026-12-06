@@ -61,6 +61,8 @@
   row-gap: 0.75rem;
 }
 
+#lab-tabs .nav-link { font-weight: 700; }
+
 .tab-content { padding-top: 1rem; }
 
 .transport-actions, .record-actions, .carousel-nav {
