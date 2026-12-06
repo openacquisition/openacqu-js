@@ -688,6 +688,31 @@ function scrollMeters(direction) {
   meters.scrollBy({ left: direction * meters.clientWidth, behavior: "smooth" });
 }
 
+let copyAck = 0;
+
+function acknowledgeCopy(button) {
+  const token = ++copyAck;
+  for (const animation of button.getAnimations()) {
+    if (animation.id === "copy") animation.cancel();
+  }
+  button.classList.remove("is-copied");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    button.classList.add("is-copied");
+    window.setTimeout(() => {
+      if (token === copyAck) button.classList.remove("is-copied");
+    }, 500);
+    return;
+  }
+  const color = getComputedStyle(button).borderTopColor;
+  button.animate(
+    [
+      { outline: `2px solid ${color}`, outlineOffset: "0px" },
+      { outline: `0px solid ${color}`, outlineOffset: "0px" },
+    ],
+    { duration: 500, easing: "ease", id: "copy" },
+  );
+}
+
 async function copyTable() {
   const status = document.querySelector("#copy-status");
   if (log.samples.length === 0) return;
@@ -705,6 +730,7 @@ async function copyTable() {
       await navigator.clipboard.writeText(plain);
     }
     status.textContent = "";
+    acknowledgeCopy(document.querySelector("#copy-table"));
   } catch (error) {
     status.textContent = error?.message || "Could not copy the table.";
   }

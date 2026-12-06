@@ -80,6 +80,11 @@
 #transport-note:empty,
 #copy-status:empty { display: none; }
 
+#copy-table.is-copied {
+  outline: 2px solid var(--bs-btn-border-color);
+  outline-offset: 0;
+}
+
 .sample-rate {
   display: inline-flex;
   align-items: center;
