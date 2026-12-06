@@ -1,5 +1,15 @@
 import { createChart } from "./chart.js";
 import { indicatorColor } from "./colors.js";
+import {
+  configSpreadsheet,
+  configSpreadsheetHtml,
+  entriesFromCsv,
+  extractSheetId,
+  labUrlForSheet,
+  parseConfig,
+  readConfig,
+  sheetCsvUrl,
+} from "./config.js";
 import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSamplePeriod, formatSampleTime, msUntilNextSample, nextSampleIndex, normalizeSamplePeriod, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog } from "./log.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
@@ -27,10 +37,25 @@ let inFlight = false;
 let tick = 0;
 let view = "meter";
 let colorCount = 0;
+let configLocked = false;
+let intervalLocked = false;
 
 const hidAvailable = typeof navigator !== "undefined" && navigator.hid != null;
 const connectButton = document.querySelector("#connect");
 const reconnectButton = document.querySelector("#reconnect");
+const periodInput = document.querySelector("#sample-period");
+const configControls = {
+  table: document.querySelector("#enable-table"),
+  graph: document.querySelector("#enable-graph"),
+  details: document.querySelector("#show-meter-details"),
+  calibration: document.querySelector("#show-calibration"),
+  period: periodInput,
+};
+const configStatus = document.querySelector("#config-status");
+const configLabLink = document.querySelector("#config-lab-link");
+const configLabUrl = document.querySelector("#config-lab-url");
+const configSheetUrl = document.querySelector("#config-sheet-url");
+const sheetParam = new URLSearchParams(window.location.search).get("sheet");
 
 if (!hidAvailable) {
   connectButton.disabled = true;
@@ -85,14 +110,29 @@ document.querySelector("#copy-table").addEventListener("click", () => {
   void copyTable();
 });
 
-const periodInput = document.querySelector("#sample-period");
 periodInput.addEventListener("change", () => {
+  if (intervalLocked) {
+    periodInput.value = formatSamplePeriod(log.periodMs);
+    return;
+  }
   log.periodMs = normalizeSamplePeriod(Number(periodInput.value));
   periodInput.value = formatSamplePeriod(log.periodMs);
   if (!log.recording) return;
   recordDue = false;
   clearRecordTimer();
   armRecording();
+});
+
+document.querySelector("#copy-config").addEventListener("click", () => {
+  void copyConfig();
+});
+
+document.querySelector("#test-config-link").addEventListener("click", () => {
+  void testConfigLink();
+});
+
+document.querySelector("#load-config").addEventListener("click", () => {
+  void loadConfigFromField();
 });
 
 const clearModal = document.querySelector("#clear-modal");
@@ -146,9 +186,11 @@ showView("meter");
 applyViewSettings();
 applyMeterDetails();
 applyCalibration();
+updatePeriodLock();
 updateControls();
 updateEmpty();
 updateGraphEmpty();
+void bootstrapSharedConfig();
 
 async function runAction(button, action) {
   button.disabled = true;
@@ -610,7 +652,164 @@ function applyViewSettings() {
     tab.disabled = !enabled;
     tab.closest(".nav-item").hidden = !enabled;
   }
-  if (!viewEnabled(view)) showView("meter");
+  applyConfigureLock();
+  if (!viewEnabled(view) || (configLocked && view === "configure")) showView("meter");
+}
+
+function applyConfigureLock() {
+  const tab = document.querySelector("#tab-configure");
+  tab.disabled = configLocked;
+  tab.closest(".nav-item").hidden = false;
+  for (const input of Object.values(configControls)) {
+    if (input === periodInput) continue;
+    input.disabled = configLocked;
+  }
+  document.querySelector("#copy-config").disabled = configLocked;
+  document.querySelector("#test-config-link").disabled = configLocked;
+  document.querySelector("#load-config").disabled = configLocked;
+  configSheetUrl.disabled = configLocked;
+}
+
+function updatePeriodLock() {
+  periodInput.disabled = intervalLocked;
+  periodInput.value = formatSamplePeriod(log.periodMs);
+}
+
+function applySettings(parsed) {
+  const { settings, present } = parsed;
+  configControls.table.checked = settings.tableVisible;
+  configControls.graph.checked = settings.graphVisible;
+  configControls.details.checked = settings.detailsVisible;
+  configControls.calibration.checked = settings.calibrationVisible;
+  log.periodMs = normalizeSamplePeriod(settings.readingIntervalS);
+  intervalLocked = present.has("readingInterval");
+  applyViewSettings();
+  applyMeterDetails();
+  applyCalibration();
+  updatePeriodLock();
+  if (log.recording) {
+    recordDue = false;
+    clearRecordTimer();
+    armRecording();
+  }
+  updateControls();
+}
+
+function setConfigStatus(message) {
+  configStatus.textContent = message;
+}
+
+function clearConfigLabLink() {
+  configLabLink.hidden = true;
+  configLabUrl.removeAttribute("href");
+  configLabUrl.textContent = "Open lab with this configuration";
+}
+
+function showConfigLabLink(sheetId) {
+  const href = labUrlForSheet(sheetId);
+  configLabUrl.href = href;
+  configLabUrl.textContent = href;
+  configLabLink.hidden = false;
+}
+
+async function bootstrapSharedConfig() {
+  if (!sheetParam) return;
+  const sheetId = extractSheetId(sheetParam);
+  configLocked = true;
+  applyConfigureLock();
+  if (!sheetId) {
+    setConfigStatus("The shared configuration link is not a Google Sheet id.");
+    setNote("The shared configuration could not be loaded.");
+    return;
+  }
+  configSheetUrl.value = `https://docs.google.com/spreadsheets/d/${sheetId}/edit`;
+  try {
+    const parsed = await fetchSheetConfig(sheetId);
+    applySettings(parsed);
+    setConfigStatus(describeLoadedConfig(parsed, true));
+  } catch (error) {
+    setConfigStatus(error?.message || "The shared configuration could not be loaded.");
+    setNote("The shared configuration could not be loaded.");
+  }
+}
+
+async function fetchSheetConfig(sheetId) {
+  const response = await fetch(sheetCsvUrl(sheetId), { credentials: "omit" });
+  if (!response.ok) {
+    throw new Error("The sheet could not be read. Share it so anyone with the link can view.");
+  }
+  const text = await response.text();
+  if (/accounts\.google\.com|Sign in/i.test(text) && !text.includes("config.version") && !/,/.test(text.split("\n", 1)[0] || "")) {
+    throw new Error("The sheet could not be read. Share it so anyone with the link can view.");
+  }
+  return parseConfig(entriesFromCsv(text));
+}
+
+function describeLoadedConfig(parsed, locked) {
+  const parts = [];
+  if (locked) parts.push("This lab is following the shared sheet.");
+  else parts.push("Configuration loaded.");
+  parts.push("Share the sheet as Viewer so visitors cannot change it.");
+  if (parsed.skipped.length) parts.push(`Skipped invalid keys: ${parsed.skipped.join(", ")}.`);
+  return parts.join(" ");
+}
+
+async function copyConfig() {
+  const settings = readConfig(configControls);
+  const plain = configSpreadsheet(settings);
+  const html = configSpreadsheetHtml(settings);
+  try {
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+          "text/html": new Blob([html], { type: "text/html" }),
+        }),
+      ]);
+    } else {
+      await navigator.clipboard.writeText(plain);
+    }
+    setConfigStatus("");
+    clearConfigLabLink();
+    acknowledgeCopy(document.querySelector("#copy-config"));
+  } catch (error) {
+    setConfigStatus(error?.message || "Could not copy the configuration.");
+  }
+}
+
+async function testConfigLink() {
+  clearConfigLabLink();
+  const sheetId = extractSheetId(configSheetUrl.value);
+  if (!sheetId) {
+    setConfigStatus("Paste a Google Sheet link, or the sheet id.");
+    return;
+  }
+  setConfigStatus("Checking the sheet…");
+  try {
+    await fetchSheetConfig(sheetId);
+    setConfigStatus("The sheet is accessible. Share it as Viewer so visitors cannot change it.");
+    showConfigLabLink(sheetId);
+  } catch (error) {
+    setConfigStatus(error?.message || "The sheet could not be read.");
+  }
+}
+
+async function loadConfigFromField() {
+  if (configLocked) return;
+  clearConfigLabLink();
+  const sheetId = extractSheetId(configSheetUrl.value);
+  if (!sheetId) {
+    setConfigStatus("Paste a Google Sheet link, or the sheet id.");
+    return;
+  }
+  setConfigStatus("Loading configuration…");
+  try {
+    const parsed = await fetchSheetConfig(sheetId);
+    applySettings(parsed);
+    setConfigStatus(describeLoadedConfig(parsed, false));
+  } catch (error) {
+    setConfigStatus(error?.message || "The configuration could not be loaded.");
+  }
 }
 
 function applyMeterDetails() {
@@ -622,7 +821,7 @@ function applyCalibration() {
 }
 
 function showView(next) {
-  if (!viewEnabled(next)) next = "meter";
+  if (!viewEnabled(next) || (configLocked && next === "configure")) next = "meter";
   const tab = document.querySelector(`#tab-${next}`);
   globalThis.bootstrap.Tab.getOrCreateInstance(tab).show();
 }

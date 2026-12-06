@@ -132,6 +132,42 @@
   gap: 1.5rem;
 }
 
+.lab-config {
+  width: min(100%, 36rem);
+}
+
+.config-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.config-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.config-lab-link {
+  margin: 0;
+}
+
+.config-lab-link[hidden] { display: none !important; }
+
+#copy-config.is-copied {
+  outline: 2px solid var(--bs-btn-border-color);
+  outline-offset: 0;
+}
+
+#config-status:empty { display: none; }
+
+#lab-tabs .nav-link:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .note, .status, .empty {
   margin: 0;
   color: var(--bs-secondary-color);
