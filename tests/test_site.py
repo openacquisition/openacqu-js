@@ -24,6 +24,12 @@ class SiteTests(unittest.TestCase):
         self.assertIn('id="connect"', lab)
         self.assertNotIn("<h1>Lab</h1>", lab)
         self.assertIn('class="transport-bar"', lab)
+        record = lab.split('class="record-actions"', 1)[1].split("</div>", 1)[0]
+        self.assertLess(record.index(">Stop<"), record.index(">Copy Data<"))
+        self.assertLess(record.index(">Copy Data<"), record.index(">Clear<"))
+        self.assertNotIn(">Copy for Sheets<", lab)
+        self.assertIn('id="clear-modal"', lab)
+        self.assertIn(">Cancel<", lab)
         self.assertIn(">Meter<", lab)
         self.assertIn('class="nav nav-tabs"', lab)
         self.assertIn('data-bs-toggle="tab"', lab)

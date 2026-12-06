@@ -98,17 +98,18 @@ periodInput.addEventListener("change", () => {
   armRecording();
 });
 
+const clearModal = document.querySelector("#clear-modal");
+
 document.querySelector("#clear").addEventListener("click", () => {
-  capped = false;
-  recordDue = false;
-  clearRecordTimer();
-  clearLog(log);
-  document.querySelector("#copy-status").textContent = "";
-  document.querySelector("#sample-head").replaceChildren();
-  document.querySelector("#sample-body").replaceChildren();
-  chart.sync(log);
-  updateGraphEmpty();
-  updateControls();
+  document.querySelector("#clear-modal-body").textContent = log.recording
+    ? "This stops recording and removes the samples from the table and graph."
+    : "This removes the recorded samples from the table and graph.";
+  globalThis.bootstrap.Modal.getOrCreateInstance(clearModal).show();
+});
+
+document.querySelector("#confirm-clear").addEventListener("click", () => {
+  clearRecording();
+  globalThis.bootstrap.Modal.getInstance(clearModal)?.hide();
 });
 
 document.querySelector("#lab-tabs").addEventListener("shown.bs.tab", (event) => {
@@ -646,6 +647,19 @@ function seriesLabel(column) {
   }
   label.append(document.createTextNode(`${column.label} (°C)`));
   return label;
+}
+
+function clearRecording() {
+  capped = false;
+  recordDue = false;
+  clearRecordTimer();
+  clearLog(log);
+  document.querySelector("#copy-status").textContent = "";
+  document.querySelector("#sample-head").replaceChildren();
+  document.querySelector("#sample-body").replaceChildren();
+  chart.sync(log);
+  updateGraphEmpty();
+  updateControls();
 }
 
 function updateGraphEmpty() {
