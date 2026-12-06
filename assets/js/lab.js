@@ -704,7 +704,7 @@ async function copyTable() {
     } else {
       await navigator.clipboard.writeText(plain);
     }
-    status.textContent = "Copied. Paste into Google Sheets.";
+    status.textContent = "";
   } catch (error) {
     status.textContent = error?.message || "Could not copy the table.";
   }
