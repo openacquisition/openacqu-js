@@ -551,7 +551,7 @@ function updateMeter(id, reading) {
   article.classList.add("is-fresh");
   window.setTimeout(() => article.classList.remove("is-fresh"), 180);
   article.querySelector("[data-value]").textContent = reading.openCircuit
-    ? "—"
+    ? "--.--"
     : formatReading(reading.hotC);
   article.querySelector("[data-mode]").textContent = modeText(article, reading.mode);
   const banner = article.querySelector("[data-banner]");
