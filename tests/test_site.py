@@ -18,6 +18,8 @@ class SiteTests(unittest.TestCase):
         index = (output / "index.html").read_text(encoding="utf-8")
         lab = (output / "lab.html").read_text(encoding="utf-8")
         self.assertIn('href="lab.html"', index)
+        self.assertIn('href="vendor/flatly.min.css"', index)
+        self.assertIn('href="vendor/flatly.min.css"', lab)
         self.assertIn('aria-current="page"', index)
         self.assertIn('id="connect"', lab)
         self.assertIn(">Meter<", lab)
@@ -31,6 +33,8 @@ class SiteTests(unittest.TestCase):
         self.assertIn("js/lab.js", lab)
         self.assertTrue((output / "js" / "lab.js").is_file())
         self.assertTrue((output / "css" / "site.css").is_file())
+        self.assertTrue((output / "vendor" / "flatly.min.css").is_file())
+        self.assertTrue((output / "vendor" / "bootstrap.bundle.min.js").is_file())
         self.assertTrue((output / "vendor" / "uPlot.esm.js").is_file())
 
     def test_localhost_serves_the_rendered_lab(self) -> None:
