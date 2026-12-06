@@ -21,10 +21,8 @@ import {
   ST_READDATA_WAIT,
   ST_READDATA_WAITGET,
   ST_WRADDRL_NACK,
-  ST_WRITEDATA_END_NOSTOP,
   isReadBusy,
   isWriteBusy,
-  isWritePollBusy,
   parseStatus,
   speedDivider,
 } from "./protocol.js";
@@ -36,6 +34,8 @@ export class Mcp2221 {
     this.transport = transport;
     this.timeoutMs = timeoutMs;
     this.dirty = false;
+    // After a clean status check, skip further status polls until something fails.
+    this.busChecked = false;
     // Bumped when the bus is cancelled. The LP5817 can shut down if SCL stays low.
     this.recoveries = 0;
   }
@@ -69,6 +69,7 @@ export class Mcp2221 {
   }
 
   async release() {
+    this.busChecked = false;
     const current = await this.status();
     if (!current.initialized) {
       this.dirty = false;
@@ -81,6 +82,7 @@ export class Mcp2221 {
       const after = await this.status();
       if (after.state === ST_IDLE && after.scl === 1 && after.sda === 1) {
         this.dirty = false;
+        this.busChecked = true;
         return;
       }
     }
@@ -91,21 +93,27 @@ export class Mcp2221 {
     throw new Error("Could not cancel the I2C transfer");
   }
 
-  async ensureReady() {
+  /**
+   * Confirm the I2C engine is usable. After a clean check, later calls are
+   * free until a failure marks the bus dirty again.
+   */
+  async ensureReady({ force = false } = {}) {
     if (this.dirty) {
       await this.release();
       return;
     }
+    if (!force && this.busChecked) return;
     const current = await this.status();
+    this.busChecked = true;
     if (current.confused) await this.release();
   }
 
-  async write(address, data, { noStop = false } = {}) {
+  async write(address, data, { noStop = false, skipReady = false } = {}) {
     checkAddress(address);
     if (data.length < 1 || data.length > 60) {
       throw new Error("I2C write must be 1 to 60 bytes");
     }
-    await this.ensureReady();
+    if (!skipReady) await this.ensureReady();
     const header = [
       noStop ? CMD_I2C_WRITE_NO_STOP : CMD_I2C_WRITE,
       data.length & 0xff,
@@ -113,6 +121,8 @@ export class Mcp2221 {
       (address << 1) & 0xff,
     ];
     const payload = [...header, ...data];
+    // Rely on the write command reply. Extra status polls after an OK add a
+    // HID round trip without helping short transfers (register pointer writes).
     await this.poll(async () => {
       const report = await this.transact(payload);
       if (report[1] === 0) return "done";
@@ -120,19 +130,12 @@ export class Mcp2221 {
       await this.failTransfer(report[2]);
       return "done";
     }, "I2C write timed out");
-    await this.poll(async () => {
-      const current = await this.status();
-      if (current.state === ST_IDLE || current.state === ST_WRITEDATA_END_NOSTOP) return "done";
-      if (isWritePollBusy(current.state)) return "again";
-      await this.failTransfer(current.state);
-      return "done";
-    }, "I2C write timed out");
   }
 
-  async read(address, length, { restart = false } = {}) {
+  async read(address, length, { restart = false, skipReady = false } = {}) {
     checkAddress(address);
     if (length < 1 || length > 60) throw new Error("I2C read must be 1 to 60 bytes");
-    await this.ensureReady();
+    if (!skipReady) await this.ensureReady();
     const report = await this.transact([
       restart ? CMD_I2C_READ_RESTART : CMD_I2C_READ,
       length & 0xff,
@@ -158,8 +161,9 @@ export class Mcp2221 {
   }
 
   async readRegister(address, register, length) {
-    await this.write(address, [register & 0xff], { noStop: true });
-    return this.read(address, length, { restart: true });
+    await this.ensureReady();
+    await this.write(address, [register & 0xff], { noStop: true, skipReady: true });
+    return this.read(address, length, { restart: true, skipReady: true });
   }
 
   async poll(step, timeoutMessage) {
