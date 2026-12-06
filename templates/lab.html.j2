@@ -5,26 +5,27 @@
 {% endblock %}
 
 {% block content %}
-  <h1>Lab</h1>
   <section class="instrument" aria-label="Probe lab">
     <div class="transport">
-      <div class="transport-actions">
-        <button type="button" class="btn btn-primary" id="connect">Connect probe</button>
-        <button type="button" class="btn btn-outline-secondary" id="reconnect">Reconnect</button>
-        <button type="button" class="btn btn-outline-secondary" id="simulate">Add simulated TMP1</button>
+      <div class="transport-bar">
+        <div class="transport-actions">
+          <button type="button" class="btn btn-primary" id="connect">Connect probe</button>
+          <button type="button" class="btn btn-outline-secondary" id="reconnect">Reconnect</button>
+          <button type="button" class="btn btn-outline-secondary" id="simulate">Add simulated TMP1</button>
+        </div>
+        <div class="record-actions">
+          <button type="button" class="btn btn-primary" id="start">Start</button>
+          <button type="button" class="btn btn-outline-secondary" id="stop">Stop</button>
+          <button type="button" class="btn btn-outline-secondary" id="clear">Clear</button>
+          <label class="sample-rate" for="sample-period" title="How often a reading is added to the table and graph. The live meter stays at 2 per second.">
+            Record every
+            <input id="sample-period" class="form-control" type="number" min="0.5" max="86400" step="0.5" value="0.5" inputmode="decimal">
+            s
+          </label>
+          <p id="record-status" class="status" role="status">Idle</p>
+        </div>
       </div>
       <p id="transport-note" class="note" role="status"></p>
-      <div class="record-actions">
-        <button type="button" class="btn btn-primary" id="start">Start</button>
-        <button type="button" class="btn btn-outline-secondary" id="stop">Stop</button>
-        <button type="button" class="btn btn-outline-secondary" id="clear">Clear</button>
-        <label class="sample-rate" for="sample-period" title="How often a reading is added to the table and graph. The live meter stays at 2 per second.">
-          Record every
-          <input id="sample-period" class="form-control" type="number" min="0.5" max="86400" step="0.5" value="0.5" inputmode="decimal">
-          s
-        </label>
-        <p id="record-status" class="status" role="status">Idle</p>
-      </div>
     </div>
 
     <div class="lab-views">

@@ -22,6 +22,8 @@ class SiteTests(unittest.TestCase):
         self.assertIn('href="vendor/flatly.min.css"', lab)
         self.assertIn('aria-current="page"', index)
         self.assertIn('id="connect"', lab)
+        self.assertNotIn("<h1>Lab</h1>", lab)
+        self.assertIn('class="transport-bar"', lab)
         self.assertIn(">Meter<", lab)
         self.assertIn('class="nav nav-tabs"', lab)
         self.assertIn('data-bs-toggle="tab"', lab)

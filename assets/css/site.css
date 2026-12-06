@@ -53,6 +53,14 @@
   gap: 0.75rem;
 }
 
+.transport-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.25rem;
+  row-gap: 0.75rem;
+}
+
 .tab-content { padding-top: 1rem; }
 
 .transport-actions, .record-actions, .table-tools, .carousel-nav {
@@ -61,6 +69,15 @@
   gap: 0.5rem;
   align-items: center;
 }
+
+.transport-actions, .record-actions { max-width: 100%; }
+
+.record-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+#transport-note:empty { display: none; }
 
 .sample-rate {
   display: inline-flex;
