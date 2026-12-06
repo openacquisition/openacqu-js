@@ -214,6 +214,24 @@ window.addEventListener("resize", () => {
   updateCarouselIndex();
 });
 
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    writeLabLog(
+      "warn",
+      "Lab tab is in the background. Browsers throttle timers, so recording may skip 0.5 s slots.",
+    );
+    return;
+  }
+  writeLabLog("info", "Lab tab is visible again.");
+  if (log.recording) {
+    clearRecordTimer();
+    void poll(true);
+  } else if (probes.size > 0) {
+    void poll(false);
+  }
+  if (view === "graph") chart.sync(log);
+});
+
 if (hidAvailable) {
   navigator.hid.addEventListener("disconnect", (event) => {
     for (const probe of probes.values()) {

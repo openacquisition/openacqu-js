@@ -120,14 +120,18 @@ export function recordSample(log, probes, values, index, now) {
   return { added: true, capped, structureChanged };
 }
 
-/** Place a null between readings that skipped one or more periods, so a line breaks across a pause. */
+/**
+ * Place a null between readings that skipped two or more periods, so a line
+ * breaks across a real pause. A single missed slot (HID overrun or a
+ * background-tab 1 s timer) stays connected on the graph.
+ */
 export function withTimeGaps(samples) {
   const times = [];
   const rows = [];
   let previous = null;
   for (const sample of samples) {
     const step = sample.periodS ?? MIN_SAMPLE_MS / 1000;
-    if (previous != null && sample.t - previous > step + 1e-6) {
+    if (previous != null && sample.t - previous > 2 * step + 1e-6) {
       times.push(previous + step);
       rows.push(null);
     }
