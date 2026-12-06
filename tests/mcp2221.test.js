@@ -79,5 +79,7 @@ test("a missing acknowledge cancels an initialized bus and surfaces the NAK", as
     status({ byte21: 0 }),
   ]);
   const engine = new Mcp2221(transport);
+  assert.equal(engine.recoveries, 0);
   await assert.rejects(engine.readRegister(0x60, 0x20, 2), I2cNak);
+  assert.ok(engine.recoveries >= 1);
 });

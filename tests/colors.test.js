@@ -30,6 +30,7 @@ test("the first LED update enables the LP5817 and then writes PWM", () => {
     [0x1a, 255],
   ]);
   assert.deepEqual(ledWrites([1, 2, 3], true), [
+    [0x00, 0x01],
     [0x18, 1],
     [0x19, 2],
     [0x1a, 3],

@@ -505,7 +505,11 @@ async function poll(record) {
       const settled = await Promise.all(
         entries.map(async (probe) => {
           try {
-            if (detailed) await probe.refreshSettings();
+            if (detailed) {
+              await probe.refreshSettings();
+              // Soft keep-alive: the LP5817 can lose CHIP_EN after a long run.
+              await probe.restoreLed();
+            }
             return [probe, await probe.readFast()];
           } catch (error) {
             return [probe, { error }];
@@ -517,6 +521,8 @@ async function poll(record) {
         if (reading.error) {
           markMeterError(probe.id);
           values[probe.id] = null;
+          // Bus cancel can shut the LP5817 down; rebuild it on the next chance.
+          void probe.restoreLed({ reinit: true }).catch(() => {});
         } else {
           updateMeter(probe.id, reading);
           values[probe.id] = reading.hotC;
