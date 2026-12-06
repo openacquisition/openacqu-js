@@ -1050,7 +1050,7 @@ function renderLabConsole() {
     const line = document.createElement("span");
     line.className = `lab-console-line is-${entry.level}`;
     line.textContent = formatLabLogLine(entry);
-    fragment.append(line, document.createTextNode("\n"));
+    fragment.append(line);
   }
   labConsole.replaceChildren(fragment);
   stickConsoleToBottom();
