@@ -46,6 +46,8 @@ class SiteTests(unittest.TestCase):
         self.assertNotIn('id="show-meter-details" checked', lab)
         self.assertIn('id="show-calibration"', lab)
         self.assertNotIn('id="show-calibration" checked', lab)
+        self.assertIn('class="configure-layout"', lab)
+        self.assertIn('class="configure-params"', lab)
         self.assertIn('id="copy-config"', lab)
         self.assertIn('id="config-sheet-url"', lab)
         self.assertIn('id="test-config-link"', lab)

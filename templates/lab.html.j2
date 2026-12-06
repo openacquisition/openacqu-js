@@ -71,46 +71,50 @@
     </div>
 
     <div class="tab-pane" id="configure-view" role="tabpanel" aria-labelledby="tab-configure" tabindex="0">
-      <fieldset class="lab-settings">
-        <legend>Views</legend>
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="enable-table" checked>
-          <label class="form-check-label" for="enable-table">Show table</label>
+      <div class="configure-layout">
+        <div class="configure-params">
+          <fieldset class="lab-settings">
+            <legend>Views</legend>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="enable-table" checked>
+              <label class="form-check-label" for="enable-table">Show table</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="enable-graph" checked>
+              <label class="form-check-label" for="enable-graph">Show graph</label>
+            </div>
+          </fieldset>
+          <fieldset class="lab-settings">
+            <legend>TMP1</legend>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="show-meter-details">
+              <label class="form-check-label" for="show-meter-details">Show meter details</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="show-calibration">
+              <label class="form-check-label" for="show-calibration">Show calibration</label>
+            </div>
+          </fieldset>
         </div>
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="enable-graph" checked>
-          <label class="form-check-label" for="enable-graph">Show graph</label>
-        </div>
-      </fieldset>
-      <fieldset class="lab-settings">
-        <legend>TMP1</legend>
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="show-meter-details">
-          <label class="form-check-label" for="show-meter-details">Show meter details</label>
-        </div>
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="show-calibration">
-          <label class="form-check-label" for="show-calibration">Show calibration</label>
-        </div>
-      </fieldset>
-      <fieldset class="lab-settings lab-config">
-        <legend>Saved configuration</legend>
-        <div class="config-tools">
-          <button type="button" class="btn btn-outline-secondary" id="copy-config">Copy Config</button>
-        </div>
-        <label class="config-sheet" for="config-sheet-url">
-          Google Sheet link
-          <input id="config-sheet-url" class="form-control" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…">
-        </label>
-        <div class="config-tools">
-          <button type="button" class="btn btn-outline-secondary" id="test-config-link">Test Link</button>
-          <button type="button" class="btn btn-outline-secondary" id="load-config">Load Config</button>
-        </div>
-        <p id="config-status" class="status" role="status"></p>
-        <p id="config-lab-link" class="config-lab-link" hidden>
-          <a id="config-lab-url" href="#" target="_blank" rel="noopener noreferrer">Open lab with this configuration</a>
-        </p>
-      </fieldset>
+        <fieldset class="lab-settings lab-config">
+          <legend>Saved configuration</legend>
+          <div class="config-tools">
+            <button type="button" class="btn btn-outline-secondary" id="copy-config">Copy Config</button>
+          </div>
+          <label class="config-sheet" for="config-sheet-url">
+            Google Sheet link
+            <input id="config-sheet-url" class="form-control" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…">
+          </label>
+          <div class="config-tools">
+            <button type="button" class="btn btn-outline-secondary" id="test-config-link">Test Link</button>
+            <button type="button" class="btn btn-outline-secondary" id="load-config">Load Config</button>
+          </div>
+          <p id="config-status" class="status" role="status"></p>
+          <p id="config-lab-link" class="config-lab-link" hidden>
+            <a id="config-lab-url" href="#" target="_blank" rel="noopener noreferrer">Open lab with this configuration</a>
+          </p>
+        </fieldset>
+      </div>
     </div>
       </div>
     </div>
