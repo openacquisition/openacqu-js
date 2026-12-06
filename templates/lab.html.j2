@@ -1,0 +1,140 @@
+{% extends "base.html.j2" %}
+
+{% block head %}
+  <link rel="stylesheet" href="vendor/uPlot.min.css">
+{% endblock %}
+
+{% block content %}
+  <section class="instrument" aria-label="Probe lab">
+    <div class="transport">
+      <div class="transport-bar">
+        <div class="transport-actions">
+          <button type="button" class="btn btn-primary" id="connect">Connect probe</button>
+          <button type="button" class="btn btn-outline-secondary" id="reconnect">Reconnect</button>
+          <button type="button" class="btn btn-outline-secondary" id="simulate">Add simulated TMP1</button>
+        </div>
+        <div class="record-actions">
+          <button type="button" class="btn btn-primary" id="start">Start</button>
+          <button type="button" class="btn btn-outline-secondary" id="stop">Stop</button>
+          <button type="button" class="btn btn-outline-secondary" id="copy-table" disabled>Copy Data</button>
+          <button type="button" class="btn btn-outline-secondary" id="clear">Clear</button>
+          <label class="sample-rate" for="sample-period" title="How often a reading is added to the table and graph. The live meter stays at 2 per second.">
+            Record every
+            <input id="sample-period" class="form-control" type="number" min="0.5" max="86400" step="0.5" value="0.5" inputmode="decimal">
+            s
+          </label>
+        </div>
+      </div>
+      <p id="transport-note" class="note" role="status"></p>
+      <p id="copy-status" class="status" role="status"></p>
+    </div>
+
+    <div class="lab-views">
+      <ul class="nav nav-tabs" id="lab-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-meter" data-bs-toggle="tab" data-bs-target="#meter-view" data-view="meter" type="button" role="tab" aria-controls="meter-view" aria-selected="true">Meter</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-table" data-bs-toggle="tab" data-bs-target="#table-view" data-view="table" type="button" role="tab" aria-controls="table-view" aria-selected="false">Table</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-graph" data-bs-toggle="tab" data-bs-target="#graph-view" data-view="graph" type="button" role="tab" aria-controls="graph-view" aria-selected="false">Graph</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-configure" data-bs-toggle="tab" data-bs-target="#configure-view" data-view="configure" type="button" role="tab" aria-controls="configure-view" aria-selected="false">Configure Lab</button>
+        </li>
+      </ul>
+      <div class="tab-content">
+    <div class="tab-pane active" id="meter-view" role="tabpanel" aria-labelledby="tab-meter" tabindex="0">
+      <p id="meter-empty" class="empty">Connect a TMP1, or add a simulated probe.</p>
+      <div class="carousel-nav">
+        <button type="button" class="btn btn-outline-secondary" id="meter-prev">Previous</button>
+        <span id="carousel-index"></span>
+        <button type="button" class="btn btn-outline-secondary" id="meter-next">Next</button>
+      </div>
+      <div id="meters" class="meters"></div>
+    </div>
+
+    <div class="tab-pane" id="table-view" role="tabpanel" aria-labelledby="tab-table" tabindex="0">
+      <p id="table-empty" class="empty">Start a recording to collect samples.</p>
+      <div id="table-scroll" class="table-scroll">
+        <table class="sample-table">
+          <thead id="sample-head"></thead>
+          <tbody id="sample-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-pane" id="graph-view" role="tabpanel" aria-labelledby="tab-graph" tabindex="0">
+      <p id="graph-empty" class="empty">Start a recording to plot temperature against time.</p>
+      <div id="chart" class="chart"></div>
+    </div>
+
+    <div class="tab-pane" id="configure-view" role="tabpanel" aria-labelledby="tab-configure" tabindex="0">
+      <div class="configure-layout">
+        <div class="configure-params">
+          <fieldset class="lab-settings">
+            <legend>Views</legend>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="enable-table" checked>
+              <label class="form-check-label" for="enable-table">Show table</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="enable-graph" checked>
+              <label class="form-check-label" for="enable-graph">Show graph</label>
+            </div>
+          </fieldset>
+          <fieldset class="lab-settings">
+            <legend>TMP1</legend>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="show-meter-details">
+              <label class="form-check-label" for="show-meter-details">Show meter details</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="show-calibration">
+              <label class="form-check-label" for="show-calibration">Show calibration</label>
+            </div>
+          </fieldset>
+        </div>
+        <fieldset class="lab-settings lab-config">
+          <legend>Saved configuration</legend>
+          <div class="config-tools">
+            <button type="button" class="btn btn-outline-secondary" id="copy-config">Copy Config</button>
+          </div>
+          <label class="config-sheet" for="config-sheet-url">
+            Google Sheet link
+            <input id="config-sheet-url" class="form-control" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…">
+          </label>
+          <div class="config-tools">
+            <button type="button" class="btn btn-outline-secondary" id="test-config-link">Test Link</button>
+            <button type="button" class="btn btn-outline-secondary" id="load-config">Load Config</button>
+          </div>
+          <p id="config-status" class="status" role="status"></p>
+          <p id="config-lab-link" class="config-lab-link" hidden>
+            <a id="config-lab-url" href="#" target="_blank" rel="noopener noreferrer">Open lab with this configuration</a>
+          </p>
+        </fieldset>
+      </div>
+    </div>
+      </div>
+    </div>
+  </section>
+  <div class="modal fade" id="clear-modal" tabindex="-1" aria-labelledby="clear-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="clear-modal-title">Clear data?</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p id="clear-modal-body" class="mb-0">This removes the recorded samples from the table and graph.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirm-clear">Clear data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="js/lab.js"></script>
+{% endblock %}

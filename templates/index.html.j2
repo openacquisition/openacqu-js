@@ -1,0 +1,35 @@
+{% extends "base.html.j2" %}
+
+{% block content %}
+  <h1 class="mb-3">Open Acquisition</h1>
+  <p class="lead">A browser lab for Open Acquisition probes. Plug in a TMP1 and read it from the page, or try the same screens with a simulated probe.</p>
+  <p><a class="btn btn-primary" href="lab.html">Open the lab</a></p>
+  <div class="row g-4 mt-1">
+    <div class="col-lg-7">
+      <section class="card h-100">
+        <div class="card-body">
+          <h2 class="h4 card-title">What the lab shows</h2>
+          <ol class="steps">
+            <li>A live meter for each open probe, with the hot-junction temperature and the current converter settings.</li>
+            <li>A sample table. Time is seconds since Start, and each probe has its own column.</li>
+            <li>The same samples as a temperature graph.</li>
+          </ol>
+          <p class="mb-0">Start, Stop, and Clear apply to the table and the graph together. The meter keeps updating while a probe is open. Readings are taken every half second.</p>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="card h-100">
+        <div class="card-body">
+          <h2 class="h4 card-title">Browsers that can open a probe</h2>
+          <ul class="support">
+            <li>Chrome, Edge, and other Chromium browsers on laptops and desktops.</li>
+            <li>ChromeOS, including Chromebooks.</li>
+            <li>Chrome on Android 17 or newer, on phones and tablets, with the system HID access setting turned on for Chrome and a USB cable that makes the phone the host.</li>
+          </ul>
+          <p class="fine mb-0">Safari and Firefox cannot open the probe. On those browsers the simulated TMP1 still runs the lab. Android releases before 17 expose the API and then return no devices.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}

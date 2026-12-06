@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openacqu-site"
+version = "0.1.0"
+description = "Render and locally serve the Open Acquisition browser lab"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "openacquisition" }]
+dependencies = [
+    "jinja2>=3.1,<4",
+]
+
+[project.scripts]
+openacqu-site = "openacqu_site.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["openacqu_site*"]

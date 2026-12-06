@@ -1,0 +1,9 @@
+{
+  "name": "openacqu-js",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "python3 -m openacqu_site build"
+  }
+}
