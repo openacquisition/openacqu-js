@@ -23,6 +23,8 @@ class SiteTests(unittest.TestCase):
         self.assertIn('aria-current="page"', index)
         self.assertIn('id="connect"', lab)
         self.assertIn(">Meter<", lab)
+        self.assertIn('class="nav nav-tabs"', lab)
+        self.assertIn('data-bs-toggle="tab"', lab)
         self.assertIn(">Configure Lab<", lab)
         self.assertIn('id="enable-table"', lab)
         self.assertIn('id="enable-graph"', lab)

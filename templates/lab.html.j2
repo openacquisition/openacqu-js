@@ -25,15 +25,25 @@
         </label>
         <p id="record-status" class="status" role="status">Idle</p>
       </div>
-      <div class="view-switch" role="tablist" aria-label="Presentations">
-        <button type="button" class="btn btn-outline-primary" role="tab" id="tab-meter" data-view="meter" aria-controls="meter-view" aria-selected="true">Meter</button>
-        <button type="button" class="btn btn-outline-primary" role="tab" id="tab-table" data-view="table" aria-controls="table-view" aria-selected="false">Table</button>
-        <button type="button" class="btn btn-outline-primary" role="tab" id="tab-graph" data-view="graph" aria-controls="graph-view" aria-selected="false">Graph</button>
-        <button type="button" class="btn btn-outline-primary" role="tab" id="tab-configure" data-view="configure" aria-controls="configure-view" aria-selected="false">Configure Lab</button>
-      </div>
     </div>
 
-    <div id="meter-view" role="tabpanel" aria-labelledby="tab-meter">
+    <div class="lab-views">
+      <ul class="nav nav-tabs" id="lab-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-meter" data-bs-toggle="tab" data-bs-target="#meter-view" data-view="meter" type="button" role="tab" aria-controls="meter-view" aria-selected="true">Meter</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-table" data-bs-toggle="tab" data-bs-target="#table-view" data-view="table" type="button" role="tab" aria-controls="table-view" aria-selected="false">Table</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-graph" data-bs-toggle="tab" data-bs-target="#graph-view" data-view="graph" type="button" role="tab" aria-controls="graph-view" aria-selected="false">Graph</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-configure" data-bs-toggle="tab" data-bs-target="#configure-view" data-view="configure" type="button" role="tab" aria-controls="configure-view" aria-selected="false">Configure Lab</button>
+        </li>
+      </ul>
+      <div class="tab-content">
+    <div class="tab-pane active" id="meter-view" role="tabpanel" aria-labelledby="tab-meter" tabindex="0">
       <p id="meter-empty" class="empty">Connect a TMP1, or add a simulated probe.</p>
       <div class="carousel-nav">
         <button type="button" class="btn btn-outline-secondary" id="meter-prev">Previous</button>
@@ -43,7 +53,7 @@
       <div id="meters" class="meters"></div>
     </div>
 
-    <div id="table-view" role="tabpanel" aria-labelledby="tab-table" hidden>
+    <div class="tab-pane" id="table-view" role="tabpanel" aria-labelledby="tab-table" tabindex="0">
       <div class="table-tools">
         <button type="button" class="btn btn-outline-secondary" id="copy-table" disabled>Copy for Sheets</button>
         <p id="copy-status" class="status" role="status"></p>
@@ -57,12 +67,12 @@
       </div>
     </div>
 
-    <div id="graph-view" role="tabpanel" aria-labelledby="tab-graph" hidden>
+    <div class="tab-pane" id="graph-view" role="tabpanel" aria-labelledby="tab-graph" tabindex="0">
       <p id="graph-empty" class="empty">Start a recording to plot temperature against time.</p>
       <div id="chart" class="chart"></div>
     </div>
 
-    <div id="configure-view" role="tabpanel" aria-labelledby="tab-configure" hidden>
+    <div class="tab-pane" id="configure-view" role="tabpanel" aria-labelledby="tab-configure" tabindex="0">
       <fieldset class="lab-settings">
         <legend>Views</legend>
         <p class="note">Uncheck a view to remove it from the lab. Meter stays available.</p>
@@ -86,6 +96,8 @@
           <label class="form-check-label" for="show-calibration">Show calibration</label>
         </div>
       </fieldset>
+    </div>
+      </div>
     </div>
   </section>
   <script type="module" src="js/lab.js"></script>

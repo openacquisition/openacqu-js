@@ -26,7 +26,6 @@ let recordTimer = null;
 let recordDue = false;
 let inFlight = false;
 let tick = 0;
-const VIEWS = ["meter", "table", "graph", "configure"];
 let view = "meter";
 let capped = false;
 let colorCount = 0;
@@ -112,9 +111,14 @@ document.querySelector("#clear").addEventListener("click", () => {
   updateControls();
 });
 
-for (const tab of document.querySelectorAll("[data-view]")) {
-  tab.addEventListener("click", () => showView(tab.dataset.view));
-}
+document.querySelector("#lab-tabs").addEventListener("shown.bs.tab", (event) => {
+  view = event.target.dataset.view;
+  if (view === "graph") {
+    updateGraphEmpty();
+    chart.sync(log);
+  }
+  if (view === "meter") updateCarouselIndex();
+});
 
 for (const input of document.querySelectorAll("#enable-table, #enable-graph")) {
   input.addEventListener("change", applyViewSettings);
@@ -606,7 +610,10 @@ function viewEnabled(name) {
 
 function applyViewSettings() {
   for (const name of ["table", "graph"]) {
-    document.querySelector(`#tab-${name}`).hidden = !viewEnabled(name);
+    const enabled = viewEnabled(name);
+    const tab = document.querySelector(`#tab-${name}`);
+    tab.disabled = !enabled;
+    tab.closest(".nav-item").hidden = !enabled;
   }
   if (!viewEnabled(view)) showView("meter");
 }
@@ -621,16 +628,8 @@ function applyCalibration() {
 
 function showView(next) {
   if (!viewEnabled(next)) next = "meter";
-  view = next;
-  for (const name of VIEWS) {
-    document.querySelector(`#${name}-view`).hidden = name !== next;
-    document.querySelector(`#tab-${name}`).setAttribute("aria-selected", name === next ? "true" : "false");
-  }
-  if (next === "graph") {
-    updateGraphEmpty();
-    chart.sync(log);
-  }
-  if (next === "meter") updateCarouselIndex();
+  const tab = document.querySelector(`#tab-${next}`);
+  globalThis.bootstrap.Tab.getOrCreateInstance(tab).show();
 }
 
 function seriesLabel(column) {
