@@ -11,6 +11,13 @@ import {
   sheetCsvUrl,
 } from "./config.js";
 import { MAX_SAMPLES, POLL_MS, clearLog, createLog, formatSamplePeriod, formatSampleTime, msUntilNextSample, nextSampleIndex, normalizeSamplePeriod, recordSample, spreadsheetHtml, spreadsheetTable, startLog, stopLog } from "./log.js";
+import {
+  appendLabLog,
+  clearLabLog,
+  createLabLog,
+  formatLabLogLine,
+  subscribeLabLog,
+} from "./lablog.js";
 import { createSimulatedTemp1, openTemp1 } from "./probes.js";
 import { USB_PID, USB_VID } from "./protocol.js";
 
@@ -25,10 +32,12 @@ const FACTS = [
 
 const probes = new Map();
 const log = createLog();
+const labLog = createLabLog();
 const meters = document.querySelector("#meters");
 const chart = createChart(document.querySelector("#chart"));
 const note = document.querySelector("#transport-note");
 const carouselIndex = document.querySelector("#carousel-index");
+const labConsole = document.querySelector("#lab-console");
 
 let meterTimer = null;
 let recordTimer = null;
@@ -39,6 +48,7 @@ let view = "meter";
 let colorCount = 0;
 let configLocked = false;
 let intervalLocked = false;
+let consolePinned = true;
 
 const hidAvailable = typeof navigator !== "undefined" && navigator.hid != null;
 const connectButton = document.querySelector("#connect");
@@ -47,6 +57,7 @@ const periodInput = document.querySelector("#sample-period");
 const configControls = {
   table: document.querySelector("#enable-table"),
   graph: document.querySelector("#enable-graph"),
+  logs: document.querySelector("#enable-logs"),
   details: document.querySelector("#show-meter-details"),
   calibration: document.querySelector("#show-calibration"),
   period: periodInput,
@@ -61,13 +72,18 @@ if (!hidAvailable) {
   connectButton.disabled = true;
   reconnectButton.disabled = true;
   setNote("This browser has no WebHID. Add a simulated TMP1 to use the lab.");
+  writeLabLog("warn", "WebHID is unavailable in this browser.");
+} else {
+  writeLabLog("info", "Lab ready. Connect a TMP1 or add a simulated probe.");
 }
 
 connectButton.addEventListener("click", () => {
   void runAction(connectButton, async () => {
+    writeLabLog("info", "Connect probe requested.");
     const devices = await navigator.hid.requestDevice({ filters: FILTERS });
     if (devices.length === 0) {
       setNote("No probe was selected.");
+      writeLabLog("warn", "No probe was selected.");
       return;
     }
     for (const device of devices) await attachDevice(device);
@@ -76,11 +92,13 @@ connectButton.addEventListener("click", () => {
 
 reconnectButton.addEventListener("click", () => {
   void runAction(reconnectButton, async () => {
+    writeLabLog("info", "Reconnect requested.");
     const devices = (await navigator.hid.getDevices()).filter(
       (device) => device.vendorId === USB_VID && device.productId === USB_PID,
     );
     if (devices.length === 0) {
       setNote("Chrome has not been allowed to use a probe yet. Use Connect probe.");
+      writeLabLog("warn", "No previously authorized probes found.");
       return;
     }
     for (const device of devices) await attachDevice(device);
@@ -95,6 +113,7 @@ document.querySelector("#simulate").addEventListener("click", () => {
 document.querySelector("#start").addEventListener("click", () => {
   if (log.samples.length >= MAX_SAMPLES) return;
   if (!startLog(log)) return;
+  writeLabLog("info", `Recording started every ${formatSamplePeriod(log.periodMs)} s.`);
   armRecording();
   updateControls();
 });
@@ -103,6 +122,7 @@ document.querySelector("#stop").addEventListener("click", () => {
   stopLog(log);
   recordDue = false;
   clearRecordTimer();
+  writeLabLog("info", "Recording stopped.");
   updateControls();
 });
 
@@ -117,6 +137,7 @@ periodInput.addEventListener("change", () => {
   }
   log.periodMs = normalizeSamplePeriod(Number(periodInput.value));
   periodInput.value = formatSamplePeriod(log.periodMs);
+  writeLabLog("info", `Record interval set to ${formatSamplePeriod(log.periodMs)} s.`);
   if (!log.recording) return;
   recordDue = false;
   clearRecordTimer();
@@ -146,7 +167,22 @@ document.querySelector("#clear").addEventListener("click", () => {
 
 document.querySelector("#confirm-clear").addEventListener("click", () => {
   clearRecording();
+  writeLabLog("info", "Recorded samples cleared.");
   globalThis.bootstrap.Modal.getInstance(clearModal)?.hide();
+});
+
+document.querySelector("#clear-lab-log").addEventListener("click", () => {
+  clearLabLog(labLog);
+  renderLabConsole();
+});
+
+labConsole.addEventListener("scroll", () => {
+  const slack = 24;
+  consolePinned = labConsole.scrollTop + labConsole.clientHeight >= labConsole.scrollHeight - slack;
+});
+
+subscribeLabLog(labLog, () => {
+  renderLabConsole();
 });
 
 document.querySelector("#lab-tabs").addEventListener("shown.bs.tab", (event) => {
@@ -156,9 +192,13 @@ document.querySelector("#lab-tabs").addEventListener("shown.bs.tab", (event) => 
     chart.sync(log);
   }
   if (view === "meter") updateCarouselIndex();
+  if (view === "logs") {
+    renderLabConsole();
+    stickConsoleToBottom(true);
+  }
 });
 
-for (const input of document.querySelectorAll("#enable-table, #enable-graph")) {
+for (const input of document.querySelectorAll("#enable-table, #enable-graph, #enable-logs")) {
   input.addEventListener("change", applyViewSettings);
 }
 
@@ -177,7 +217,10 @@ window.addEventListener("resize", () => {
 if (hidAvailable) {
   navigator.hid.addEventListener("disconnect", (event) => {
     for (const probe of probes.values()) {
-      if (probe.device === event.device) removeProbe(probe.id);
+      if (probe.device === event.device) {
+        writeLabLog("warn", `${probe.label} disconnected from USB.`);
+        removeProbe(probe.id, { silent: true });
+      }
     }
   });
 }
@@ -190,6 +233,7 @@ updatePeriodLock();
 updateControls();
 updateEmpty();
 updateGraphEmpty();
+renderLabConsole();
 void bootstrapSharedConfig();
 
 async function runAction(button, action) {
@@ -197,8 +241,14 @@ async function runAction(button, action) {
   try {
     await action();
   } catch (error) {
-    if (error?.name === "NotFoundError") setNote("No probe was selected.");
-    else setNote(error?.message || "Could not open the probe.");
+    if (error?.name === "NotFoundError") {
+      setNote("No probe was selected.");
+      writeLabLog("warn", "No probe was selected.");
+    } else {
+      const message = error?.message || "Could not open the probe.";
+      setNote(message);
+      writeLabLog("error", "Probe open failed.", message);
+    }
   } finally {
     button.disabled = !hidAvailable;
   }
@@ -207,13 +257,16 @@ async function runAction(button, action) {
 async function attachDevice(device) {
   if ([...probes.values()].some((probe) => probe.device === device)) {
     setNote("That probe is already open.");
+    writeLabLog("warn", "That probe is already open.", device.productName || "");
     return;
   }
   setNote("Opening probe…");
+  writeLabLog("info", "Opening probe…", device.productName || "");
   const probe = await openTemp1(device);
   if (probes.has(probe.id)) {
     await probe.close();
     setNote("That probe is already open.");
+    writeLabLog("warn", "That probe is already open.", probe.euiText);
     return;
   }
   addProbe(probe);
@@ -223,10 +276,19 @@ async function attachDevice(device) {
 function addProbe(probe) {
   probe.color = indicatorColor(colorCount);
   colorCount += 1;
+  probe._seenRecoveries = probe.engine?.recoveries ?? 0;
+  probe._openCircuit = null;
   probes.set(probe.id, probe);
   meters.append(buildMeter(probe));
+  writeLabLog(
+    "info",
+    probe.kind === "sim" ? `Added ${probe.label}.` : `Connected ${probe.label}.`,
+    probe.euiText,
+  );
   void probe.setLed(probe.color).catch((error) => {
-    setNote(`${probe.label} is reading, but its LED stayed off. ${error?.message || ""}`.trim());
+    const message = `${probe.label} is reading, but its LED stayed off. ${error?.message || ""}`.trim();
+    setNote(message);
+    writeLabLog("warn", `${probe.label}: LED stay-on failed.`, error?.message || "");
   });
   updateEmpty();
   updateCarouselIndex();
@@ -235,12 +297,13 @@ function addProbe(probe) {
   updateControls();
 }
 
-function removeProbe(id) {
+function removeProbe(id, { silent = false } = {}) {
   const probe = probes.get(id);
   if (!probe) return;
   probes.delete(id);
   meters.querySelector(`[data-probe="${cssEscape(id)}"]`)?.remove();
   void probe.close();
+  if (!silent) writeLabLog("info", `Disconnected ${probe.label}.`, probe.euiText);
   updateEmpty();
   updateCarouselIndex();
   if (probes.size === 0) {
@@ -443,13 +506,18 @@ async function storeCalibration(probe, section, kind) {
   try {
     const candidate = kind === "ice" ? await probe.prepareIce() : await probe.prepareBoil(readPressure(section));
     const present = kind === "ice" ? probe.calibration?.icePresent : probe.calibration?.boilPresent;
-    if (present && !window.confirm(replaceCalibrationMessage(kind, probe.calibration, candidate))) return;
+    if (present && !window.confirm(replaceCalibrationMessage(kind, probe.calibration, candidate))) {
+      writeLabLog("info", `${probe.label}: ${kind} calibration cancelled.`);
+      return;
+    }
     await probe.commitCalibration(candidate);
     renderCalibration(article, probe);
     note.textContent = kind === "ice" ? "Ice point stored." : "Boil point stored.";
+    writeLabLog("info", `${probe.label}: ${kind} calibration stored.`);
   } catch (error) {
     note.textContent = error?.message || "The point was not stored.";
     note.classList.add("is-error");
+    writeLabLog("error", `${probe.label}: ${kind} calibration failed.`, error?.message || "");
   } finally {
     for (const button of buttons) button.disabled = false;
   }
@@ -518,12 +586,17 @@ async function poll(record) {
       );
       const values = {};
       for (const [probe, reading] of settled) {
+        noteProbeRecoveries(probe);
         if (reading.error) {
           markMeterError(probe.id);
           values[probe.id] = null;
+          writeLabLog("error", `${probe.label}: read failed.`, reading.error?.message || "");
           // Bus cancel can shut the LP5817 down; rebuild it on the next chance.
-          void probe.restoreLed({ reinit: true }).catch(() => {});
+          void probe.restoreLed({ reinit: true }).catch((error) => {
+            writeLabLog("warn", `${probe.label}: LED restore failed.`, error?.message || "");
+          });
         } else {
+          noteOpenCircuit(probe, reading);
           updateMeter(probe.id, reading);
           values[probe.id] = reading.hotC;
         }
@@ -541,7 +614,10 @@ async function poll(record) {
         else appendRow(log.samples[log.samples.length - 1]);
         if (view === "graph") chart.sync(log);
       }
-      if (outcome.capped) clearRecordTimer();
+      if (outcome.capped) {
+        writeLabLog("warn", `Recording capped at ${MAX_SAMPLES} samples.`);
+        clearRecordTimer();
+      }
       updateControls();
     } while (recordDue && log.recording);
   } finally {
@@ -650,11 +726,12 @@ function stickToBottom() {
 function viewEnabled(name) {
   if (name === "table") return document.querySelector("#enable-table").checked;
   if (name === "graph") return document.querySelector("#enable-graph").checked;
+  if (name === "logs") return document.querySelector("#enable-logs").checked;
   return true;
 }
 
 function applyViewSettings() {
-  for (const name of ["table", "graph"]) {
+  for (const name of ["table", "graph", "logs"]) {
     const enabled = viewEnabled(name);
     const tab = document.querySelector(`#tab-${name}`);
     tab.disabled = !enabled;
@@ -687,6 +764,7 @@ function applySettings(parsed) {
   const { settings, present } = parsed;
   configControls.table.checked = settings.tableVisible;
   configControls.graph.checked = settings.graphVisible;
+  configControls.logs.checked = settings.logsVisible;
   configControls.details.checked = settings.detailsVisible;
   configControls.calibration.checked = settings.calibrationVisible;
   log.periodMs = normalizeSamplePeriod(settings.readingIntervalS);
@@ -728,16 +806,20 @@ async function bootstrapSharedConfig() {
   if (!sheetId) {
     setConfigStatus("The shared configuration link is not a Google Sheet id.");
     setNote("The shared configuration could not be loaded.");
+    writeLabLog("error", "Shared configuration link is not a Google Sheet id.");
     return;
   }
   configSheetUrl.value = `https://docs.google.com/spreadsheets/d/${sheetId}/edit`;
+  writeLabLog("info", "Loading shared configuration…", sheetId);
   try {
     const parsed = await fetchSheetConfig(sheetId);
     applySettings(parsed);
     setConfigStatus(describeLoadedConfig(parsed, true));
+    writeLabLog("info", "Shared configuration loaded.", sheetId);
   } catch (error) {
     setConfigStatus(error?.message || "The shared configuration could not be loaded.");
     setNote("The shared configuration could not be loaded.");
+    writeLabLog("error", "Shared configuration failed to load.", error?.message || "");
   }
 }
 
@@ -780,8 +862,10 @@ async function copyConfig() {
     setConfigStatus("");
     clearConfigLabLink();
     acknowledgeCopy(document.querySelector("#copy-config"));
+    writeLabLog("info", "Configuration copied to the clipboard.");
   } catch (error) {
     setConfigStatus(error?.message || "Could not copy the configuration.");
+    writeLabLog("error", "Configuration copy failed.", error?.message || "");
   }
 }
 
@@ -790,15 +874,19 @@ async function testConfigLink() {
   const sheetId = extractSheetId(configSheetUrl.value);
   if (!sheetId) {
     setConfigStatus("Paste a Google Sheet link, or the sheet id.");
+    writeLabLog("warn", "Config test needs a Google Sheet link.");
     return;
   }
   setConfigStatus("Checking the sheet…");
+  writeLabLog("info", "Testing configuration sheet…", sheetId);
   try {
     await fetchSheetConfig(sheetId);
     setConfigStatus("The sheet is accessible. Share it as Viewer so visitors cannot change it.");
     showConfigLabLink(sheetId);
+    writeLabLog("info", "Configuration sheet is accessible.", sheetId);
   } catch (error) {
     setConfigStatus(error?.message || "The sheet could not be read.");
+    writeLabLog("error", "Configuration sheet test failed.", error?.message || "");
   }
 }
 
@@ -808,16 +896,20 @@ async function loadConfigFromField() {
   const sheetId = extractSheetId(configSheetUrl.value);
   if (!sheetId) {
     setConfigStatus("Paste a Google Sheet link, or the sheet id.");
+    writeLabLog("warn", "Config load needs a Google Sheet link.");
     return;
   }
   setConfigStatus("Loading configuration…");
+  writeLabLog("info", "Loading configuration…", sheetId);
   try {
     const parsed = await fetchSheetConfig(sheetId);
     applySettings(parsed);
     setConfigStatus(describeLoadedConfig(parsed, false));
     showConfigLabLink(sheetId);
+    writeLabLog("info", "Configuration loaded.", sheetId);
   } catch (error) {
     setConfigStatus(error?.message || "The configuration could not be loaded.");
+    writeLabLog("error", "Configuration load failed.", error?.message || "");
   }
 }
 
@@ -917,9 +1009,57 @@ async function copyTable() {
     }
     status.textContent = "";
     acknowledgeCopy(document.querySelector("#copy-table"));
+    writeLabLog("info", `Copied ${log.samples.length} samples.`);
   } catch (error) {
     status.textContent = error?.message || "Could not copy the table.";
+    writeLabLog("error", "Sample copy failed.", error?.message || "");
   }
+}
+
+function writeLabLog(level, message, detail = null) {
+  appendLabLog(labLog, level, message, detail);
+}
+
+function noteProbeRecoveries(probe) {
+  const current = probe.engine?.recoveries;
+  if (current == null) return;
+  const seen = probe._seenRecoveries ?? 0;
+  if (current <= seen) return;
+  const gained = current - seen;
+  probe._seenRecoveries = current;
+  writeLabLog(
+    "warn",
+    `${probe.label}: I2C bus recovery ×${gained}.`,
+    `total ${current}`,
+  );
+}
+
+function noteOpenCircuit(probe, reading) {
+  const open = Boolean(reading.openCircuit);
+  if (probe._openCircuit === open) return;
+  const first = probe._openCircuit == null;
+  probe._openCircuit = open;
+  if (first && !open) return;
+  if (open) writeLabLog("warn", `${probe.label}: open circuit detected.`);
+  else writeLabLog("info", `${probe.label}: thermocouple circuit closed.`);
+}
+
+function renderLabConsole() {
+  const fragment = document.createDocumentFragment();
+  for (const entry of labLog.entries) {
+    const line = document.createElement("span");
+    line.className = `lab-console-line is-${entry.level}`;
+    line.textContent = formatLabLogLine(entry);
+    fragment.append(line, document.createTextNode("\n"));
+  }
+  labConsole.replaceChildren(fragment);
+  stickConsoleToBottom();
+}
+
+function stickConsoleToBottom(force = false) {
+  if (!force && !consolePinned) return;
+  labConsole.scrollTop = labConsole.scrollHeight;
+  consolePinned = true;
 }
 
 function updateControls() {
