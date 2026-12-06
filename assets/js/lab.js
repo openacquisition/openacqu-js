@@ -18,7 +18,6 @@ const log = createLog();
 const meters = document.querySelector("#meters");
 const chart = createChart(document.querySelector("#chart"));
 const note = document.querySelector("#transport-note");
-const recordStatus = document.querySelector("#record-status");
 const carouselIndex = document.querySelector("#carousel-index");
 
 let meterTimer = null;
@@ -27,7 +26,6 @@ let recordDue = false;
 let inFlight = false;
 let tick = 0;
 let view = "meter";
-let capped = false;
 let colorCount = 0;
 
 const hidAvailable = typeof navigator !== "undefined" && navigator.hid != null;
@@ -71,7 +69,6 @@ document.querySelector("#simulate").addEventListener("click", () => {
 
 document.querySelector("#start").addEventListener("click", () => {
   if (log.samples.length >= MAX_SAMPLES) return;
-  capped = false;
   if (!startLog(log)) return;
   armRecording();
   updateControls();
@@ -496,10 +493,7 @@ async function poll(record) {
         else appendRow(log.samples[log.samples.length - 1]);
         if (view === "graph") chart.sync(log);
       }
-      if (outcome.capped) {
-        capped = true;
-        clearRecordTimer();
-      }
+      if (outcome.capped) clearRecordTimer();
       updateControls();
     } while (recordDue && log.recording);
   } finally {
@@ -650,7 +644,6 @@ function seriesLabel(column) {
 }
 
 function clearRecording() {
-  capped = false;
   recordDue = false;
   clearRecordTimer();
   clearLog(log);
@@ -729,10 +722,6 @@ function updateControls() {
   start.disabled = log.recording || log.samples.length >= MAX_SAMPLES;
   stop.disabled = !log.recording;
   clear.disabled = log.samples.length === 0 && !log.recording;
-  if (capped) recordStatus.textContent = "Recording stopped after 30 minutes.";
-  else if (log.recording) recordStatus.textContent = `Recording · ${log.samples.length} samples`;
-  else if (log.samples.length > 0) recordStatus.textContent = `Stopped · ${log.samples.length} samples`;
-  else recordStatus.textContent = "Idle";
 }
 
 function setNote(message) {

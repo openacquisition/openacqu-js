@@ -24,6 +24,7 @@ class SiteTests(unittest.TestCase):
         self.assertIn('id="connect"', lab)
         self.assertNotIn("<h1>Lab</h1>", lab)
         self.assertIn('class="transport-bar"', lab)
+        self.assertNotIn('id="record-status"', lab)
         record = lab.split('class="record-actions"', 1)[1].split("</div>", 1)[0]
         self.assertLess(record.index(">Stop<"), record.index(">Copy Data<"))
         self.assertLess(record.index(">Copy Data<"), record.index(">Clear<"))
