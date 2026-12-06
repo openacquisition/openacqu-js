@@ -109,6 +109,7 @@ class Temp1Probe {
     this.euiText = formatEui(info.eui);
     this.settings = { type: "—", filter: "—", resolutionBits: "—" };
     this.ledReady = false;
+    this.ledRecoveries = 0;
     this.color = null;
     this._tail = Promise.resolve();
   }
@@ -133,6 +134,15 @@ class Temp1Probe {
   setLed(color) {
     this.color = color;
     return this.run(() => this.writeLed(color.pwm));
+  }
+
+  /** Re-apply the probe color after an I2C cancel or as a periodic keep-alive. */
+  restoreLed({ reinit = false } = {}) {
+    if (!this.color) return Promise.resolve();
+    return this.run(async () => {
+      if (reinit || this.engine.recoveries !== this.ledRecoveries) this.ledReady = false;
+      await this.writeLed(this.color.pwm);
+    });
   }
 
   prepareIce() {
@@ -167,29 +177,35 @@ class Temp1Probe {
   }
 
   async readTemperature() {
-    // Registers 0x00 through 0x04 are contiguous: hot, delta, cold, raw, status.
-    const raw = await this.engine.readRegister(MCP9600_ADDRESS, 0x00, 10);
-    if (raw.length < 10) throw new Error("Temperature reading was short");
-    const hotRawC = decodeTemperature(raw[0], raw[1]);
-    const coldC = decodeTemperature(raw[4], raw[5]);
-    let hotC = hotRawC;
-    let mode = "raw";
-    if (this.calibrationError) mode = "damaged";
-    else if (this.calibration?.coefficientsValid) {
-      hotC = applyHotJunctionC(this.calibration, hotRawC);
-      mode = "calibrated";
+    try {
+      // Registers 0x00 through 0x04 are contiguous: hot, delta, cold, raw, status.
+      const raw = await this.engine.readRegister(MCP9600_ADDRESS, 0x00, 10);
+      if (raw.length < 10) throw new Error("Temperature reading was short");
+      const hotRawC = decodeTemperature(raw[0], raw[1]);
+      const coldC = decodeTemperature(raw[4], raw[5]);
+      let hotC = hotRawC;
+      let mode = "raw";
+      if (this.calibrationError) mode = "damaged";
+      else if (this.calibration?.coefficientsValid) {
+        hotC = applyHotJunctionC(this.calibration, hotRawC);
+        mode = "calibrated";
+      }
+      await this.syncLedAfterBus();
+      return {
+        hotC,
+        hotRawC,
+        coldC,
+        openCircuit: (raw[9] & 0x10) !== 0,
+        mode,
+        type: this.settings.type,
+        filter: this.settings.filter,
+        resolutionBits: this.settings.resolutionBits,
+        product: this.product,
+      };
+    } catch (error) {
+      this.ledReady = false;
+      throw error;
     }
-    return {
-      hotC,
-      hotRawC,
-      coldC,
-      openCircuit: (raw[9] & 0x10) !== 0,
-      mode,
-      type: this.settings.type,
-      filter: this.settings.filter,
-      resolutionBits: this.settings.resolutionBits,
-      product: this.product,
-    };
   }
 
   async preparePoint(kind, pressureKpa) {
@@ -221,10 +237,23 @@ class Temp1Probe {
   }
 
   async writeLed(pwm) {
-    for (const [register, value] of ledWrites(pwm, this.ledReady)) {
-      await this.engine.write(LED_ADDRESS, [register, value]);
+    try {
+      if (this.engine.recoveries !== this.ledRecoveries) this.ledReady = false;
+      for (const [register, value] of ledWrites(pwm, this.ledReady)) {
+        await this.engine.write(LED_ADDRESS, [register, value]);
+      }
+      this.ledReady = true;
+      this.ledRecoveries = this.engine.recoveries;
+    } catch (error) {
+      this.ledReady = false;
+      throw error;
     }
-    this.ledReady = true;
+  }
+
+  async syncLedAfterBus() {
+    if (!this.color) return;
+    if (this.ledReady && this.engine.recoveries === this.ledRecoveries) return;
+    await this.writeLed(this.color.pwm);
   }
 
   async shutdown() {
@@ -276,6 +305,7 @@ export function createSimulatedTemp1() {
     async setLed(color) {
       this.color = color;
     },
+    async restoreLed() {},
     async prepareIce() {
       return prepareSimulatedPoint(this, "ice");
     },
@@ -323,7 +353,8 @@ async function prepareSimulatedPoint(probe, kind, pressureKpa) {
 }
 
 export function ledWrites(pwm, initialized) {
-  const writes = initialized ? [] : LED_INIT.map((pair) => [...pair]);
+  // A soft refresh re-asserts CHIP_EN without blanking PWM first.
+  const writes = initialized ? [[0x00, 0x01]] : LED_INIT.map((pair) => [...pair]);
   writes.push([0x18, pwm[0]], [0x19, pwm[1]], [0x1a, pwm[2]]);
   return writes;
 }

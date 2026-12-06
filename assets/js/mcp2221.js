@@ -36,6 +36,8 @@ export class Mcp2221 {
     this.transport = transport;
     this.timeoutMs = timeoutMs;
     this.dirty = false;
+    // Bumped when the bus is cancelled. The LP5817 can shut down if SCL stays low.
+    this.recoveries = 0;
   }
 
   async transact(bytes) {
@@ -72,6 +74,8 @@ export class Mcp2221 {
       this.dirty = false;
       return;
     }
+    // Cancelling can hold SCL low long enough for the LP5817 to enter shutdown.
+    this.recoveries += 1;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await this.transact([CMD_STATUS, 0x00, I2C_CANCEL]);
       const after = await this.status();
@@ -170,6 +174,7 @@ export class Mcp2221 {
 
   async failTransfer(state) {
     this.dirty = true;
+    this.recoveries += 1;
     try {
       await this.release();
     } catch {
@@ -185,6 +190,7 @@ export class Mcp2221 {
 
   async fail(message) {
     this.dirty = true;
+    this.recoveries += 1;
     try {
       await this.release();
     } catch {
