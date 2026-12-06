@@ -807,6 +807,7 @@ async function loadConfigFromField() {
     const parsed = await fetchSheetConfig(sheetId);
     applySettings(parsed);
     setConfigStatus(describeLoadedConfig(parsed, false));
+    showConfigLabLink(sheetId);
   } catch (error) {
     setConfigStatus(error?.message || "The configuration could not be loaded.");
   }
